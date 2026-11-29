@@ -8,6 +8,7 @@ It implements a route /status that sends back a {"status: "ok"}
 
 ```bash
 # Install the go compiler
+sudo apt update
 sudo apt install golang
 ```
 

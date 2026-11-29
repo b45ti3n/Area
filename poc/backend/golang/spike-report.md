@@ -1,2 +1,0 @@
-# Spike Report - GOlang
-
