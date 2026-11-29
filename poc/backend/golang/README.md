@@ -12,6 +12,16 @@ sudo apt update
 sudo apt install golang
 ```
 
+```bash
+# enter the working directory
+cd src
+```
+
+```bash
+# Install the go module dependencies
+go mod tidy
+```
+
 ## Launch
 
 ```bash
