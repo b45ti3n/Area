@@ -1,8 +1,6 @@
 # NodeJS
 
-This poc runs a basic server in javascript with NodeJS and express.
-
-It implements a route /status that sends back a {"status: "ok"}
+This poc runs a basic server in javascript with NodeJS and fastify.
 
 ## Install dependencies
 
