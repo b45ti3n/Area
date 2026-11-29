@@ -1,4 +1,4 @@
-# GOlang
+# NodeJS
 
 This poc runs a basic server in javascript with NodeJS and express.
 
