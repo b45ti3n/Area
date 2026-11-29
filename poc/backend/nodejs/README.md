@@ -7,17 +7,17 @@ It implements a route /status that sends back a {"status: "ok"}
 ## Install dependencies
 
 ```bash
-# Install the node js environement
+# Install NodeJS
 sudo apt update
 sudo apt install nodejs npm
 ```
 
-## Launch
-
 ```bash
-# Install the modules
+# Install the node modules
 npm install
 ```
+
+## Launch
 
 ```bash
 # Start the server
