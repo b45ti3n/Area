@@ -11,6 +11,11 @@ sudo apt install nodejs npm
 ```
 
 ```bash
+# enter the working directory
+cd src
+```
+
+```bash
 # Install the node modules
 npm install
 ```
