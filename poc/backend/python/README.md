@@ -13,6 +13,11 @@ sudo apt install python3 python3-pip python3-venv
 ```
 
 ```bash
+# enter the working directory
+cd src
+```
+
+```bash
 # Create a virtual environement for dependencies
 python3 -m venv venv 
 source venv/bin/activate 
