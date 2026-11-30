@@ -48,7 +48,7 @@ Each choice is documented with the options compared, the criteria (including sec
 
 | Area | Choice | Document |
 |---|---|---|
-| Back-end |  | TODO |
+| Back-end | NodeJS | poc/backend/nodejs/spike_report.md |
 | Front-end (web) | React | poc/frontend-web/spike_report.md |
 | Front-end (mobile) | TODO | TODO |
 | Persistence | PostgreSQL | poc/database/postgreSQL/SPIKE_REPORT.md |
