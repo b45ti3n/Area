@@ -1,0 +1,18 @@
+services:
+
+  db:
+    image: postgres:19
+    restart: always
+    ports:
+      - 5433:5432
+
+    environment:
+      POSTGRES_USER : caca
+      POSTGRES_PASSWORD : caca
+      POSTGRES_DB : caca
+
+  adminer:
+    image: adminer
+    restart: always
+    ports:
+      - 8080:8080
