@@ -1,0 +1,19 @@
+services:
+
+  db:
+    image: mongo:8.0
+    restart: always
+    ports:
+      - 27017:27017
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: area
+      MONGO_INITDB_ROOT_PASSWORD: area
+
+  mongo-express:
+    image: mongo-express:1.0.2
+    restart: always
+    ports:
+      - 8081:8081   # interface web, comme Adminer pour PostgreSQL
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://area:area@db:27017/
+      ME_CONFIG_BASICAUTH: "false"

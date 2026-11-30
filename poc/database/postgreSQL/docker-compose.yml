@@ -1,0 +1,24 @@
+services:
+
+  db:
+    image: postgres:19
+    restart: always
+    ports:
+      - 5433:5432   # machine:conteneur (5432 est déjà pris par le Postgres local)
+    # or set shared memory limit when deploy via swarm stack
+    #volumes:
+    #  - type: tmpfs
+    #    target: /dev/shm
+    #    tmpfs:
+    #      size: 134217728 # 128*2^20 bytes = 128Mb
+
+    environment:
+      POSTGRES_USER : caca
+      POSTGRES_PASSWORD : caca
+      POSTGRES_DB : caca
+
+  adminer:
+    image: adminer
+    restart: always
+    ports:
+      - 8080:8080
