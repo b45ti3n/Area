@@ -38,4 +38,4 @@ jobs:
           TARGET_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
           git remote add mirror "$MIRROR_URL"
-          git push mirror "HEAD:refs/heads/${TARGET_BRANCH}"
+          git push --force mirror "HEAD:refs/heads/${TARGET_BRANCH}"
