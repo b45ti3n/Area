@@ -13,7 +13,7 @@ services:
     image: mongo-express:1.0.2
     restart: always
     ports:
-      - 8081:8081   # interface web, comme Adminer pour PostgreSQL
+      - 8081:8081
     environment:
       ME_CONFIG_MONGODB_URL: mongodb://area:area@db:27017/
       ME_CONFIG_BASICAUTH: "false"

@@ -1,7 +1,3 @@
--- STRICT : sans ce mot, SQLite accepte n'importe quel type dans n'importe quelle colonne
--- (par exemple 'abc' dans une colonne INTEGER).
--- SQLite n'a pas de type JSON ni BOOLEAN : JSON en TEXT vérifié par CHECK, booléen en 0/1.
-
 CREATE TABLE workflows (
     id         INTEGER PRIMARY KEY,   -- rempli automatiquement
     user_id    INTEGER NOT NULL,
@@ -19,7 +15,6 @@ CREATE TABLE events (
     UNIQUE (workflow_id, external_id)
 ) STRICT;
 
--- File de jobs : chaque événement à traiter devient un job.
 CREATE TABLE jobs (
     id        INTEGER PRIMARY KEY,
     event_id  INTEGER NOT NULL REFERENCES events(id),
