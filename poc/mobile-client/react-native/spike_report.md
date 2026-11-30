@@ -1,9 +1,9 @@
 # Mobile Client Technology Spike Report: [Framework / Language Name]
 
-- **Author:** [Your Name]
-- **Date:** [YYYY-MM-DD]
+- **Author:** Chloé
+- **Date:** 30-11-2026
 - **Time-Box:** 30 Minutes
-- **Candidate Stack:** [e.g., Flutter 3.41 + Dart + http]
+- **Candidate Stack:** React Native
 
 ---
 

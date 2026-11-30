@@ -1,6 +1,5 @@
 import { Action } from './types';
 
-// Fake actions until the app is connected to the backend.
 export const FAKE_ACTIONS: Action[] = [
   {
     id: '1',
