@@ -1,5 +1,5 @@
 CREATE TABLE workflows (
-    id         INTEGER PRIMARY KEY,   -- rempli automatiquement
+    id         INTEGER PRIMARY KEY,
     user_id    INTEGER NOT NULL,
     name       TEXT NOT NULL CHECK (name <> ''),
     trigger    TEXT NOT NULL,

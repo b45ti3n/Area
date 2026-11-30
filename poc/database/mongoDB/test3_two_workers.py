@@ -10,9 +10,9 @@ worker_b = MongoClient(URL)["area"]
 
 job_a = worker_a.jobs.find_one({"status": "pending"}, sort=[("_id", 1)])["_id"]
 job_b = worker_b.jobs.find_one({"status": "pending"}, sort=[("_id", 1)])["_id"]
-print("Sans protection : A prend le job", job_a, "et B prend le job", job_b)
+print("Without protection: A takes job", job_a, "and B takes job", job_b)
 
 take = {"$set": {"status": "running"}}
 job_a = worker_a.jobs.find_one_and_update({"status": "pending"}, take, sort=[("_id", 1)], return_document=ReturnDocument.AFTER)["_id"]
 job_b = worker_b.jobs.find_one_and_update({"status": "pending"}, take, sort=[("_id", 1)], return_document=ReturnDocument.AFTER)["_id"]
-print("Avec find_one_and_update : A prend le job", job_a, "et B prend le job", job_b)
+print("With find_one_and_update: A takes job", job_a, "and B takes job", job_b)

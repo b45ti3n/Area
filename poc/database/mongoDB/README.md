@@ -5,8 +5,8 @@ Exploratory code for the persistence choice. Same three questions and same scrip
 | # | Question | Script |
 |---|---|---|
 | 1 | Does the database reject an invalid workflow at save time? | `test1_validation.py` |
-| 2 | Is an event received twice stored only once? | `test2_doublons.py` |
-| 3 | Can two workers pick the same job? | `test3_deux_workers.py` |
+| 2 | Is an event received twice stored only once? | `test2_duplicates.py` |
+| 3 | Can two workers pick the same job? | `test3_two_workers.py` |
 
 ## Run it
 
@@ -17,8 +17,8 @@ docker compose up -d                      # MongoDB on localhost:27017, mongo-ex
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python test1_validation.py
-.venv/bin/python test2_doublons.py
-.venv/bin/python test3_deux_workers.py
+.venv/bin/python test2_duplicates.py
+.venv/bin/python test3_two_workers.py
 ```
 
 Each script calls `reset()` from `schema.py`, which drops the `area` database and recreates the collections, so the scripts can run in any order.
@@ -38,10 +38,10 @@ MongoDB has no tables. `schema.py` creates three collections of documents:
 ### 1. Validation at save time
 
 ```
-Workflow correct : accepté
-Nom vide : refusé
-Sans réaction : refusé
-Champ enabled du workflow correct : absent
+Valid workflow: accepted
+Empty name: rejected
+No reaction: rejected
+'enabled' field of the valid workflow: missing
 ```
 
 | Case | Result | Rule that blocked it |
@@ -55,8 +55,8 @@ Champ enabled du workflow correct : absent
 ### 2. Event deduplication
 
 ```
-Événement envoyé 2 fois, enregistré 1 fois
-Événement d'un workflow inexistant : accepté  <-- pas de clé étrangère
+Event sent 2 times, stored 1 time(s)
+Event for a missing workflow: accepted  <-- no foreign key
 ```
 
 - The unique index blocks the duplicate. `update_one(..., {"$setOnInsert": ...}, upsert=True)` plays the role of `ON CONFLICT DO NOTHING`: insert only if absent, no error.
@@ -65,8 +65,8 @@ Champ enabled du workflow correct : absent
 ### 3. Two workers on the same queue
 
 ```
-Sans protection : A prend le job 1 et B prend le job 1
-Avec find_one_and_update : A prend le job 1 et B prend le job 2
+Without protection: A takes job 1 and B takes job 1
+With find_one_and_update: A takes job 1 and B takes job 2
 ```
 
 - Without protection, both workers read the same pending job.

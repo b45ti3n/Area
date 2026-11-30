@@ -7,22 +7,22 @@ db = sqlite3.connect("area.db", isolation_level=None)
 db.executescript(open("schema.sql").read())
 
 db.execute("INSERT INTO workflows (user_id, name, trigger, reactions) VALUES (1, 'Mail -> Discord', 'gmail.new_mail', '[\"discord.send_message\"]')")
-print("Workflow correct : accepté")
+print("Valid workflow: accepted")
 
 try:
     db.execute("INSERT INTO workflows (user_id, name, trigger, reactions) VALUES (1, '', 'gmail.new_mail', '[\"discord.send_message\"]')")
-    print("Nom vide : accepté  <-- PROBLÈME")
+    print("Empty name: accepted  <-- PROBLEM")
 except sqlite3.Error:
-    print("Nom vide : refusé")
+    print("Empty name: rejected")
 
 try:
     db.execute("INSERT INTO workflows (user_id, name, trigger, reactions) VALUES (1, 'Test', 'gmail.new_mail', '[]')")
-    print("Sans réaction : accepté  <-- PROBLÈME")
+    print("No reaction: accepted  <-- PROBLEM")
 except sqlite3.Error:
-    print("Sans réaction : refusé")
+    print("No reaction: rejected")
 
 try:
     db.execute("INSERT INTO workflows (user_id, name, trigger, reactions) VALUES ('abc', 'Test', 'gmail.new_mail', '[\"discord.send_message\"]')")
-    print("user_id = 'abc' : accepté  <-- PROBLÈME")
+    print("user_id = 'abc': accepted  <-- PROBLEM")
 except sqlite3.Error:
-    print("user_id = 'abc' : refusé")
+    print("user_id = 'abc': rejected")

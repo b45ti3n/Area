@@ -5,8 +5,8 @@ Exploratory code for the persistence choice. Same three questions and same scrip
 | # | Question | Script |
 |---|---|---|
 | 1 | Does the database reject an invalid workflow at save time? | `test1_validation.py` |
-| 2 | Is an event received twice stored only once? | `test2_doublons.py` |
-| 3 | Can two workers pick the same job? | `test3_deux_workers.py` |
+| 2 | Is an event received twice stored only once? | `test2_duplicates.py` |
+| 3 | Can two workers pick the same job? | `test3_two_workers.py` |
 
 ## Run it
 
@@ -14,8 +14,8 @@ Prerequisites: Python 3 only. SQLite has no server: the database is the file `ar
 
 ```sh
 python3 test1_validation.py
-python3 test2_doublons.py
-python3 test3_deux_workers.py
+python3 test2_duplicates.py
+python3 test3_two_workers.py
 ```
 
 Each script deletes `area.db` and recreates the tables from `schema.sql`, so the scripts can run in any order.
@@ -39,10 +39,10 @@ Differences with PostgreSQL:
 ### 1. Validation at save time
 
 ```
-Workflow correct : accepté
-Nom vide : refusé
-Sans réaction : refusé
-user_id = 'abc' : refusé
+Valid workflow: accepted
+Empty name: rejected
+No reaction: rejected
+user_id = 'abc': rejected
 ```
 
 The rejection of `user_id = 'abc'` depends on `STRICT`. Checked without it: `CREATE TABLE t (n INTEGER)` then `INSERT INTO t VALUES ('abc')` is accepted and stored as `text`.
@@ -50,9 +50,9 @@ The rejection of `user_id = 'abc'` depends on `STRICT`. Checked without it: `CRE
 ### 2. Event deduplication
 
 ```
-Événement envoyé 2 fois, enregistré 1 fois
-Workflow inexistant, clés étrangères NON activées : accepté  <-- PROBLÈME
-Workflow inexistant, clés étrangères activées : refusé
+Event sent 2 times, stored 1 time(s)
+Missing workflow, foreign keys OFF: accepted  <-- PROBLEM
+Missing workflow, foreign keys ON: rejected
 ```
 
 - `UNIQUE` + `ON CONFLICT DO NOTHING` work as in PostgreSQL (`RETURNING` too).
@@ -61,10 +61,10 @@ Workflow inexistant, clés étrangères activées : refusé
 ### 3. Two workers on the same queue
 
 ```
-Sans protection : A prend le job 1 et B prend le job 1
-Avec protection : A prend le job 1 (et sa transaction est encore ouverte)
-B est bloqué : database is locked
-Après le COMMIT de A : B prend le job 2
+Without protection: A takes job 1 and B takes job 1
+With protection: A takes job 1 (its transaction is still open)
+B is blocked: database is locked
+After A's COMMIT: B takes job 2
 ```
 
 - Without protection, both workers read the same pending job.

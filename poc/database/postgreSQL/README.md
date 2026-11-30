@@ -5,8 +5,8 @@ Exploratory code for the persistence choice. It answers three questions that mat
 | # | Question | Script |
 |---|---|---|
 | 1 | Does the database reject an invalid workflow at save time? | `test1_validation.py` |
-| 2 | Is an event received twice stored only once? | `test2_doublons.py` |
-| 3 | Can two workers pick the same job? | `test3_deux_workers.py` |
+| 2 | Is an event received twice stored only once? | `test2_duplicates.py` |
+| 3 | Can two workers pick the same job? | `test3_two_workers.py` |
 
 ## Run it
 
@@ -17,8 +17,8 @@ docker compose up -d                      # PostgreSQL on localhost:5433, Admine
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python test1_validation.py
-.venv/bin/python test2_doublons.py
-.venv/bin/python test3_deux_workers.py
+.venv/bin/python test2_duplicates.py
+.venv/bin/python test3_two_workers.py
 ```
 
 Each script drops the tables and recreates them from `schema.sql`, so the scripts can run in any order and as many times as needed.
@@ -38,9 +38,9 @@ Each script drops the tables and recreates them from `schema.sql`, so the script
 ### 1. Validation at save time
 
 ```
-Workflow correct : accepté
-Nom vide : refusé
-Sans réaction : refusé
+Valid workflow: accepted
+Empty name: rejected
+No reaction: rejected
 ```
 
 Tested by hand in `psql` as well:
@@ -58,7 +58,7 @@ Nothing invalid is stored, not even partially.
 ### 2. Event deduplication
 
 ```
-Événement envoyé 2 fois, enregistré 1 fois
+Event sent 2 times, stored 1 time(s)
 ```
 
 - Without `ON CONFLICT`, the second insert raises `duplicate key value violates unique constraint`.
@@ -69,8 +69,8 @@ Nothing invalid is stored, not even partially.
 ### 3. Two workers on the same queue
 
 ```
-Sans protection : A prend le job 1 et B prend le job 1
-Avec SKIP LOCKED : A prend le job 1 et B prend le job 2
+Without protection: A takes job 1 and B takes job 1
+With SKIP LOCKED: A takes job 1 and B takes job 2
 ```
 
 - Without protection, both workers read the same pending job, so the reaction would run twice.

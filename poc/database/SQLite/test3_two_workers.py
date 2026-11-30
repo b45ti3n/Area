@@ -14,22 +14,22 @@ worker_b = sqlite3.connect("area.db", isolation_level=None, timeout=0)
 
 job_a = worker_a.execute("SELECT id FROM jobs WHERE status = 'pending' ORDER BY id LIMIT 1").fetchone()[0]
 job_b = worker_b.execute("SELECT id FROM jobs WHERE status = 'pending' ORDER BY id LIMIT 1").fetchone()[0]
-print("Sans protection : A prend le job", job_a, "et B prend le job", job_b)
+print("Without protection: A takes job", job_a, "and B takes job", job_b)
 
 TAKE = "UPDATE jobs SET status = 'running' WHERE id = (SELECT id FROM jobs WHERE status = 'pending' ORDER BY id LIMIT 1) RETURNING id"
 
 worker_a.execute("BEGIN IMMEDIATE")
 job_a = worker_a.execute(TAKE).fetchone()[0]
-print("Avec protection : A prend le job", job_a, "(et sa transaction est encore ouverte)")
+print("With protection: A takes job", job_a, "(its transaction is still open)")
 
 try:
     worker_b.execute("BEGIN IMMEDIATE")
-    print("B a pu écrire en même temps")
+    print("B could write at the same time")
 except sqlite3.OperationalError as e:
-    print("B est bloqué :", e)
+    print("B is blocked:", e)
 
 worker_a.execute("COMMIT")
 worker_b.execute("BEGIN IMMEDIATE")
 job_b = worker_b.execute(TAKE).fetchone()[0]
 worker_b.execute("COMMIT")
-print("Après le COMMIT de A : B prend le job", job_b)
+print("After A's COMMIT: B takes job", job_b)
