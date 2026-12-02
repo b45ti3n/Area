@@ -34,9 +34,6 @@
   "files": [],
   "references": [
     {
-      "path": "./apps/server/tsconfig.app.json"
-    },
-    {
       "path": "./apps/worker/tsconfig.app.json"
     },
     {
