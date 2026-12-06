@@ -23,6 +23,12 @@
       "node"
     ],
     "paths": {
+      "0app/database": [
+        "./libs/database/src/index.ts"
+      ],
+      "0app/database/*": [
+        "./libs/database/src/*"
+      ],
       "@app/shared": [
         "./libs/shared/src/index.ts"
       ],
