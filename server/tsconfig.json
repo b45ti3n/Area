@@ -23,10 +23,10 @@
       "node"
     ],
     "paths": {
-      "0app/database": [
+      "@app/database": [
         "./libs/database/src/index.ts"
       ],
-      "0app/database/*": [
+      "@app/database/*": [
         "./libs/database/src/*"
       ],
       "@app/shared": [
