@@ -27,7 +27,7 @@ erDiagram
 
   users {
     uuid id PK
-    citext email UK
+    text email UK "unique on lower(email)"
     text locale
   }
   user_credentials {
@@ -44,7 +44,7 @@ erDiagram
     uuid id PK
     uuid user_id FK
     uuid family_id
-    bytea token_hash UK
+    text token_hash UK "SHA-256, hex"
   }
   connections {
     uuid id PK
@@ -60,7 +60,7 @@ erDiagram
     uuid connection_id FK
   }
   oauth_flows {
-    bytea state_hash PK
+    text state_hash PK "SHA-256, hex"
     text purpose
     uuid user_id FK
     timestamptz expires_at
@@ -98,7 +98,7 @@ erDiagram
   }
 ```
 
-Only the key columns are shown. The full definitions are in `server/db/migrations/`.
+Only the key columns are shown. The full definitions are in the Drizzle schema (`server/libs/database/src/schema/`) and the generated migrations (`server/drizzle/`).
 
 ## How to read it
 
@@ -116,7 +116,33 @@ Only the key columns are shown. The full definitions are in `server/db/migration
 - **A workflow is a JSON document** (`workflows.definition`, nodes in execution order). Adding a service needs no migration. The server validates the JSON.
 - **`workflow_triggers` is a derived copy** of the trigger, so hooks can search it with an index. It is written in the same transaction as the workflow.
 - **`hook_events` prevents duplicates.** Inserting the same `(workflow_id, event_key)` twice fails, so an event never triggers twice.
+- **Only standard PostgreSQL types.** No extension and no custom type. Emails are stored as `text` and kept unique without regard to case by a unique index on `lower(email)`; the server also saves them in lower case. Hashes are stored as `text`: a SHA-256 written in lower-case hexadecimal (64 characters).
 - **Tokens are never stored in clear text.** Third party tokens are encrypted (`*_enc`, with `key_id` to support key rotation). Session tokens and OAuth states are stored as hashes. No token appears in `runs`, `node_runs` or logs.
+
+## Changing the schema
+
+The schema is written in TypeScript with Drizzle ORM, one file per story, in `server/libs/database/src/schema/` (`auth.ts`, `connections.ts`, `workflows.ts`, `runs.ts`). drizzle-kit turns it into SQL migrations in `server/drizzle/`. The configuration is in `server/drizzle.config.ts` and reads `DATABASE_URL` from `server/.env`.
+
+Commands, from `server/`:
+
+| Command | What it does |
+|---|---|
+| `pnpm db:generate` | Compares the TypeScript schema with the last snapshot (`server/drizzle/meta/`) and writes the difference as a new numbered SQL file |
+| `pnpm db:migrate` | Applies the migrations that the database has not run yet. Applied migrations are recorded in `drizzle.__drizzle_migrations` |
+
+To change a table:
+
+1. Edit the schema file.
+2. Run `pnpm db:generate` and read the new SQL file.
+3. Run `pnpm db:migrate`.
+4. Commit the schema change, the new SQL file and `server/drizzle/meta/` together.
+
+Rules:
+
+- **Never edit or delete a migration that has been merged.** Other databases have already run it and would not see the change. Write a new migration instead.
+- **Always commit `server/drizzle/meta/`.** Without it, the next `db:generate` starts again from zero.
+- **Read the SQL before migrating.** When a column is renamed, drizzle-kit asks whether it is a rename or a drop followed by an add. A wrong answer deletes data.
+- **Do not use `drizzle-kit push` on shared databases.** It changes the database without writing a migration, so nothing is recorded.
 
 ## Known limits
 
