@@ -62,6 +62,8 @@ Spike reports: [PostgreSQL](../poc/database/postgreSQL/SPIKE_REPORT.md), [MongoD
 
 ## 4. Back-end: Node.js + NestJS
 
+The full comparison, the resulting stack and the risks are in [backend_technology_selection.md](backend_technology_selection.md). The decision is recorded in [ADR 0001](adr/0001-backend-nestjs-typescript.md).
+
 ### Options and evidence
 
 Three spikes built the same `GET /status` route with generated Swagger documentation:
