@@ -38,10 +38,8 @@ jobs:
       matrix:
         include:
           - project: server
-            pnpm-version: '9'
             node-version: '22'
           - project: web-frontend
-            pnpm-version: ''
             node-version: '24'
     defaults:
       run:
@@ -53,7 +51,6 @@ jobs:
     - name: Setup pnpm
       uses: pnpm/action-setup@v4
       with:
-        version: ${{ matrix.pnpm-version }}
         package_json_file: ${{ matrix.project }}/package.json
 
     - name: Setup Node.js
