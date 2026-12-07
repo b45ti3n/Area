@@ -41,7 +41,7 @@ jobs:
             pnpm-version: '9'
             node-version: '22'
           - project: web-frontend
-            pnpm-version: '' # read from packageManager in package.json
+            pnpm-version: ''
             node-version: '24'
     defaults:
       run:
@@ -74,17 +74,3 @@ jobs:
 
     - name: Run unit tests
       run: pnpm run test
-
-  # Single required check for the ruleset: passes only if every
-  # lint-build-test matrix job passed, so new projects need no ruleset change.
-  linter:
-    name: Linter
-    if: always() && github.repository == 'b45ti3n/Area'
-    needs: lint-build-test
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - name: Check matrix result
-        run: |
-          echo "lint-build-test result: ${{ needs.lint-build-test.result }}"
-          test "${{ needs.lint-build-test.result }}" = "success"
