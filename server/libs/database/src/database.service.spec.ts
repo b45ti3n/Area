@@ -1,15 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { SharedService } from './shared.service.js';
+import { DatabaseService } from './database.service.js';
 
-describe('SharedService', () => {
-  let service: SharedService;
+describe('DatabaseService', () => {
+  let service: DatabaseService;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [SharedService],
+      providers: [DatabaseService],
     }).compile();
 
-    service = module.get<SharedService>(SharedService);
+    service = module.get<DatabaseService>(DatabaseService);
   });
 
   it('should be defined', () => {

@@ -31,6 +31,21 @@
 $ pnpm install
 ```
 
+## Database
+
+The `@app/database` library (`libs/database/`) holds the Drizzle schema of the PostgreSQL database. Migrations are generated in `drizzle/`. The full setup is in the [root README](../README.md#database) and the tables are described in [docs/data-model.md](../docs/data-model.md).
+
+```bash
+# copy the example, then set the same password as POSTGRES_PASSWORD in the root .env
+$ cp .env.example .env
+
+# apply the migrations to the database
+$ pnpm db:migrate
+
+# after a change in libs/database/src/schema/, write a new migration
+$ pnpm db:generate
+```
+
 ## Compile and run the project
 
 ```bash
