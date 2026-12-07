@@ -29,10 +29,23 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   lint-build-test:
-    name: Linter
+    name: Lint, build & test (${{ matrix.project }})
     if: github.repository == 'b45ti3n/Area'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: server
+            pnpm-version: '9'
+            node-version: '22'
+          - project: web-frontend
+            pnpm-version: '' # read from packageManager in package.json
+            node-version: '24'
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
@@ -40,14 +53,15 @@ jobs:
     - name: Setup pnpm
       uses: pnpm/action-setup@v4
       with:
-        version: 9
+        version: ${{ matrix.pnpm-version }}
+        package_json_file: ${{ matrix.project }}/package.json
 
     - name: Setup Node.js
       uses: actions/setup-node@v4
       with:
-        node-version: '22'
+        node-version: ${{ matrix.node-version }}
         cache: 'pnpm'
-        cache-dependency-path: server/pnpm-lock.yaml
+        cache-dependency-path: ${{ matrix.project }}/pnpm-lock.yaml
 
     - name: Install dependencies
       run: pnpm install --frozen-lockfile
@@ -60,3 +74,17 @@ jobs:
 
     - name: Run unit tests
       run: pnpm run test
+
+  # Single required check for the ruleset: passes only if every
+  # lint-build-test matrix job passed, so new projects need no ruleset change.
+  linter:
+    name: Linter
+    if: always() && github.repository == 'b45ti3n/Area'
+    needs: lint-build-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check matrix result
+        run: |
+          echo "lint-build-test result: ${{ needs.lint-build-test.result }}"
+          test "${{ needs.lint-build-test.result }}" = "success"
