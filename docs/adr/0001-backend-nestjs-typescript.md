@@ -99,33 +99,33 @@ CI already checks the scaffold on every pull request: `pnpm run lint`, `build` a
 
 ### NestJS on Node.js, TypeScript (chosen)
 
-- ✅ Same language as the web client; shared types.
-- ✅ API and worker in one monorepo; scheduling and queues supported.
-- ✅ Structure (modules, dependency injection, guards) for a team and for many services.
-- ✅ Generated OpenAPI through `@nestjs/swagger`.
-- ⚠️ Not spiked directly; more boilerplate; validation must be explicit.
-- ❌ Largest footprint; npm supply-chain risk.
+- Good: Same language as the web client; shared types.
+- Good: API and worker in one monorepo; scheduling and queues supported.
+- Good: Structure (modules, dependency injection, guards) for a team and for many services.
+- Good: Generated OpenAPI through `@nestjs/swagger`.
+- Limit: Not spiked directly; more boilerplate; validation must be explicit.
+- Bad: Largest footprint; npm supply-chain risk.
 
 ### Python + FastAPI
 
-- ✅ Best spike score (24/25): built-in OpenAPI 3.1, automatic 405, one Pydantic model for validation, serialization and docs.
-- ✅ Smallest code for the spike (44 lines), ~50 MB memory.
-- ❌ Second language next to the TypeScript web client; types written twice.
-- ⚠️ Background work needs a separate tool, usually with Redis.
-- ⚠️ No imposed structure; async discipline needed (a blocking call in an `async` handler stalls the server).
+- Good: Best spike score (24/25): built-in OpenAPI 3.1, automatic 405, one Pydantic model for validation, serialization and docs.
+- Good: Smallest code for the spike (44 lines), ~50 MB memory.
+- Bad: Second language next to the TypeScript web client; types written twice.
+- Limit: Background work needs a separate tool, usually with Redis.
+- Limit: No imposed structure; async discipline needed (a blocking call in an `async` handler stalls the server).
 
 ### Go + Huma
 
-- ✅ Compile-time types; OpenAPI 3.1 generated from structs; automatic 405.
-- ✅ Smallest footprint (~8 MB memory, 5.6 MB binary).
-- ❌ New language for most of the team: the main risk for a 4-week MVP.
-- ⚠️ Swagger UI not built in; more boilerplate (72 lines for the spike); toolchain pinning.
+- Good: Compile-time types; OpenAPI 3.1 generated from structs; automatic 405.
+- Good: Smallest footprint (~8 MB memory, 5.6 MB binary).
+- Bad: New language for most of the team: the main risk for a 4-week MVP.
+- Limit: Swagger UI not built in; more boilerplate (72 lines for the spike); toolchain pinning.
 
 ### Fastify alone
 
-- ✅ Same language as the web client; fast; official Swagger plugin; 5-minute setup.
-- ⚠️ No automatic 405; plain JavaScript scored 3/5 on typing, TypeScript needs TypeBox or Zod on top.
-- ❌ No structure and no worker model: both would be designed by hand. NestJS can run on Fastify, so its advantages remain available.
+- Good: Same language as the web client; fast; official Swagger plugin; 5-minute setup.
+- Limit: No automatic 405; plain JavaScript scored 3/5 on typing, TypeScript needs TypeBox or Zod on top.
+- Bad: No structure and no worker model: both would be designed by hand. NestJS can run on Fastify, so its advantages remain available.
 
 ## Revisit when
 

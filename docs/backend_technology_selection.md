@@ -97,16 +97,16 @@ The spikes answer C2 and part of C1 and C5. They say nothing about C3 (OAuth), C
 
 | Criterion | NestJS (TypeScript) | FastAPI (Python) | Huma (Go) | Fastify alone (JS/TS) |
 |---|---|---|---|---|
-| C1. Typing and validation | ✅ TypeScript + validation pipe; types erased at runtime, so validation must be explicit | ✅ Pydantic: one model validates, serializes, documents | ✅ compile time, schema from structs | ⚠️ JSON Schema only; TypeScript needs TypeBox or Zod on top (3/5 in the spike) |
-| C2. OpenAPI | ✅ `@nestjs/swagger`, from controllers and DTOs | ✅ built in, OpenAPI 3.1 | ⚠️ spec built in, Swagger UI by hand | ✅ official plugin |
-| C3. Security ecosystem | ✅ Passport strategies, `openid-client` (OpenID certified), helmet, throttler | ✅ Authlib, python-jose | ⚠️ `golang.org/x/oauth2`, more wiring by hand | ✅ same npm libraries, no structure around them |
-| C4. Background work | ✅ worker app in the same monorepo, `@nestjs/schedule`, pg-boss | ⚠️ separate tool (Celery, arq, RQ), often with Redis | ✅ goroutines, but queue and scheduling by hand | ⚠️ separate process to design |
-| C5. Team velocity | ✅ TypeScript known by the team; more boilerplate than FastAPI | ✅ best spike score; second language for the team | ❌ new language for most of the team | ✅ known language, little structure |
-| C6. Shared language with React | ✅ | ❌ types written twice, or generated from OpenAPI | ❌ same | ✅ |
-| C7. Structure for a team | ✅ modules, dependency injection, guards | ⚠️ free structure, dependency injection by function | ⚠️ free structure | ❌ free structure |
-| C8. Footprint | ⚠️ highest of the four (Node.js + framework) | ✅ | ✅ best by far | ⚠️ |
+| C1. Typing and validation | Yes: TypeScript + validation pipe; types erased at runtime, so validation must be explicit | Yes: Pydantic, one model validates, serializes, documents | Yes: compile time, schema from structs | Partly: JSON Schema only; TypeScript needs TypeBox or Zod on top (3/5 in the spike) |
+| C2. OpenAPI | Yes: `@nestjs/swagger`, from controllers and DTOs | Yes: built in, OpenAPI 3.1 | Partly: spec built in, Swagger UI by hand | Yes: official plugin |
+| C3. Security ecosystem | Yes: Passport strategies, `openid-client` (OpenID certified), helmet, throttler | Yes: Authlib, python-jose | Partly: `golang.org/x/oauth2`, more wiring by hand | Yes: same npm libraries, no structure around them |
+| C4. Background work | Yes: worker app in the same monorepo, `@nestjs/schedule`, pg-boss | Partly: separate tool (Celery, arq, RQ), often with Redis | Yes: goroutines, but queue and scheduling by hand | Partly: separate process to design |
+| C5. Team velocity | Yes: TypeScript known by the team; more boilerplate than FastAPI | Yes: best spike score; second language for the team | No: new language for most of the team | Yes: known language, little structure |
+| C6. Shared language with React | Yes | No: types written twice, or generated from OpenAPI | No: same | Yes |
+| C7. Structure for a team | Yes: modules, dependency injection, guards | Partly: free structure, dependency injection by function | Partly: free structure | No: free structure |
+| C8. Footprint | Partly: highest of the four (Node.js + framework) | Yes | Yes: best by far | Partly |
 
-✅ meets the criterion, ⚠️ meets it with extra work or a known limit, ❌ does not meet it.
+**Yes**: meets the criterion. **Partly**: meets it with extra work or a known limit. **No**: does not meet it.
 
 ## 7. Decision and rationale
 
