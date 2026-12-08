@@ -17,7 +17,7 @@ This document explains how the application server stack was chosen: what the ser
 
 | Layer | Choice | Status |
 |---|---|---|
-| Runtime | Node.js 22 (version used in CI) | In place |
+| Runtime | Node.js 24 LTS (version used in CI) | In place |
 | Language | TypeScript, `strict` mode, ESM | In place |
 | Framework | NestJS 12, monorepo mode: `api` and `worker` apps, shared `libs/` | In place |
 | HTTP adapter | Express (`@nestjs/platform-express`) | In place, can be swapped (see [section 8](#8-the-resulting-stack)) |
@@ -137,7 +137,7 @@ Same language and good docs, but no structure (C7) and no worker model (C4). Nes
 
 | Concern | Choice | Why | Status |
 |---|---|---|---|
-| Runtime | Node.js 22 | Version pinned in CI (`.github/workflows/ci.yml`) | In place |
+| Runtime | Node.js 24 LTS | Same as the web client. Pinned in CI (`.github/workflows/ci.yml`), `.nvmrc` and `engines` | In place |
 | Language | TypeScript 6, `strict`, ESM | Nest 12 packages are ESM only | In place |
 | Framework | NestJS 12, monorepo mode | `apps/api`, `apps/worker`, `libs/database` (`libs/shared` declared) | In place |
 | HTTP adapter | Express | Default adapter. Nest also offers Fastify and `NodeAdapter` (faster); switching is a one-line change in `main.ts`, to do only if a measurement asks for it | In place |
@@ -208,7 +208,7 @@ The API never calls a third-party service while answering a request that could w
 | 2 | Measure Docker image size and memory of the server | Listed as remaining in all three spike reports | TODO |
 | 3 | OAuth spike: GitHub login with `state` + PKCE, token stored encrypted in PostgreSQL | Turns the security arguments into evidence | TODO |
 | 4 | Queue spike in the worker: two worker instances never take the same job | Confirms C4 with the chosen queue (raw SQL or pg-boss) | TODO |
-| 5 | Align the server on Node.js 24 LTS (the web client already uses 24 in CI) | Node 22 leaves LTS support in April 2027 | TODO |
+| 5 | Align the server on Node.js 24 LTS (the web client already uses 24 in CI) | Node 22 leaves LTS support in April 2027 | Done |
 
 ## 12. When to revisit
 

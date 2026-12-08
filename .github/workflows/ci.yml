@@ -38,7 +38,7 @@ jobs:
       matrix:
         include:
           - project: server
-            node-version: '22'
+            node-version: '24'
           - project: web-frontend
             node-version: '24'
     defaults:

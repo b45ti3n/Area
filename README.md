@@ -62,7 +62,7 @@ TODO: the Docker Compose command that builds and runs the whole product, the res
 ### Prerequisites
 
 - Docker with Docker Compose
-- Node.js 20.12 or later
+- Node.js 24 or later (see `.nvmrc`)
 - pnpm
 
 ### Database
