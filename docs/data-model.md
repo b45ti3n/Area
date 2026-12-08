@@ -1,10 +1,10 @@
 # Data model
 
-Database: PostgreSQL. 13 tables, grouped in four stories.
+Database: PostgreSQL. 14 tables, grouped in four stories.
 
 | Story | Tables |
 |---|---|
-| Sign in to AREA | `users`, `user_credentials`, `identities`, `refresh_tokens` |
+| Sign in to AREA | `users`, `user_credentials`, `email_verification_tokens`, `identities`, `refresh_tokens` |
 | Connect a service | `connections`, `subscriptions`, `oauth_flows` |
 | Define an automation | `workflows`, `workflow_triggers` |
 | Run it | `hook_state`, `hook_events`, `runs`, `node_runs` |
@@ -12,6 +12,7 @@ Database: PostgreSQL. 13 tables, grouped in four stories.
 ```mermaid
 erDiagram
   users ||--o| user_credentials : has
+  users ||--o{ email_verification_tokens : has
   users ||--o{ identities : has
   users ||--o{ refresh_tokens : has
   users ||--o{ connections : has
@@ -29,10 +30,18 @@ erDiagram
     uuid id PK
     text email UK "unique on lower(email)"
     text locale
+    timestamptz email_verified_at "null until confirmed"
   }
   user_credentials {
     uuid user_id PK
     text password_hash
+  }
+  email_verification_tokens {
+    uuid id PK
+    uuid user_id FK
+    text token_hash UK "SHA-256, hex"
+    timestamptz expires_at
+    timestamptz used_at
   }
   identities {
     uuid id PK
@@ -117,7 +126,8 @@ Only the key columns are shown. The full definitions are in the Drizzle schema (
 - **`workflow_triggers` is a derived copy** of the trigger, so hooks can search it with an index. It is written in the same transaction as the workflow.
 - **`hook_events` prevents duplicates.** Inserting the same `(workflow_id, event_key)` twice fails, so an event never triggers twice.
 - **Only standard PostgreSQL types.** No extension and no custom type. Emails are stored as `text` and kept unique without regard to case by a unique index on `lower(email)`; the server also saves them in lower case. Hashes are stored as `text`: a SHA-256 written in lower-case hexadecimal (64 characters).
-- **Tokens are never stored in clear text.** Third party tokens are encrypted (`*_enc`, with `key_id` to support key rotation). Session tokens and OAuth states are stored as hashes. No token appears in `runs`, `node_runs` or logs.
+- **Email confirmation uses single-use tokens.** At registration, the server emails a link with a random token and stores only its hash in `email_verification_tokens`, with an expiry date (24 hours). Using the link sets `used_at` and fills `users.email_verified_at`. A new link invalidates the unused ones.
+- **Tokens are never stored in clear text.** Third party tokens are encrypted (`*_enc`, with `key_id` to support key rotation). Session tokens, email verification tokens and OAuth states are stored as hashes. No token appears in `runs`, `node_runs` or logs.
 
 ## Changing the schema
 
@@ -146,7 +156,6 @@ Rules:
 
 ## Known limits
 
-- No email confirmation at registration.
 - No history of workflow versions: editing a workflow replaces its definition.
 - No automatic retry: a failed run stays `failed`.
 - One connection per service and per user.

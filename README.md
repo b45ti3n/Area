@@ -91,7 +91,7 @@ PostgreSQL runs in Docker. The schema is created by migrations, so an empty data
    pnpm db:migrate
    ```
 
-Check the result with `docker compose exec postgres psql -U area -d area -c '\dt'`: it lists the 13 tables described in [docs/data-model.md](docs/data-model.md).
+Check the result with `docker compose exec postgres psql -U area -d area -c '\dt'`: it lists the 14 tables described in [docs/data-model.md](docs/data-model.md).
 
 PostgreSQL reads `POSTGRES_PASSWORD` only the first time it starts, when the volume is empty. If you change the password later, reset the database with `docker compose down -v` (this deletes all data), then run steps 2 and 3 again.
 
