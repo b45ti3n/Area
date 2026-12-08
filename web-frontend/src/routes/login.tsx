@@ -2,6 +2,7 @@ import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Form } from 'react-aria-components';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { Button } from '../components/ui/Button';
 import { TextField } from '../components/ui/TextField';
 import { safeRedirect } from '../safeRedirect';
@@ -48,6 +49,9 @@ function LoginPage() {
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center px-4">
+      <div className="absolute top-4 right-4">
+        <LanguageSwitcher />
+      </div>
       <div className="w-full max-w-sm rounded-lg border border-border bg-surface p-6 shadow-sm">
         <p className="mb-1 text-sm font-bold tracking-tight text-muted">
           {t('app.name')}

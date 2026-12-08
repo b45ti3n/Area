@@ -1,4 +1,5 @@
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
+import { AppHeader } from '../components/AppHeader';
 
 /**
  * Layout route for every page that needs a session. Child routes live in
@@ -17,6 +18,7 @@ export const Route = createFileRoute('/_authenticated')({
 function AppShell() {
   return (
     <div className="flex min-h-screen flex-col">
+      <AppHeader />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         <Outlet />
       </main>
