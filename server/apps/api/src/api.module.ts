@@ -1,10 +1,30 @@
 import { Module } from '@nestjs/common';
-import { ApiController } from './api.controller.js';
-import { ApiService } from './api.service.js';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { DatabaseModule } from '@app/database';
+import { AuthModule } from './auth/auth.module.js';
+import { ProblemDetailsFilter } from './common/problem-details.filter.js';
+import { SchemaValidationPipe } from './common/validation.js';
+import { type Env, validateEnv } from './config/env.js';
+import { AppMailModule } from './mail/mail.setup.js';
+import { MeModule } from './me/me.module.js';
 
 @Module({
-  imports: [],
-  controllers: [ApiController],
-  providers: [ApiService],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    DatabaseModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => ({
+        url: config.get('DATABASE_URL', { infer: true }),
+      }),
+    }),
+    AppMailModule,
+    AuthModule,
+    MeModule,
+  ],
+  providers: [
+    { provide: APP_PIPE, useClass: SchemaValidationPipe },
+    { provide: APP_FILTER, useClass: ProblemDetailsFilter },
+  ],
 })
 export class ApiModule {}
