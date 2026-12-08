@@ -1,8 +1,11 @@
+import { useTranslation } from 'react-i18next';
+
 function App() {
+  const { t } = useTranslation();
   return (
     <main>
-      <h1>AREA</h1>
-      <p>Connect your services and automate your workflows.</p>
+      <h1>{t('app.name')}</h1>
+      <p>{t('app.tagline')}</p>
     </main>
   );
 }
