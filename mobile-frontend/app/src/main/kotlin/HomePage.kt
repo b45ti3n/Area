@@ -1,5 +1,8 @@
 import androidx.compose.runtime.Composable
 import com.area.R
+import com.area.theme.HookedTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,14 +25,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,11 +39,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.unit.dp
-import java.nio.file.WatchEvent
 
 @Composable
 fun HomePage() {
     Scaffold(
+        containerColor = HookedTheme.colors.canvas,
+        contentColor = HookedTheme.colors.onCanvas,
         topBar = {
             HomeTopBar(
                 onSettingsClick = {},
@@ -69,6 +71,11 @@ fun HomeTopBar(
     var menuOpen by remember {mutableStateOf(false)}
 
     TopAppBar(
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = HookedTheme.colors.sidebar,
+            titleContentColor = HookedTheme.colors.text,
+            actionIconContentColor = HookedTheme.colors.text,
+        ),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(
@@ -115,12 +122,12 @@ fun DataOverview() {
     Box(modifier = Modifier
         .fillMaxWidth()
         .padding(15.dp)
-        .background(Color.Blue.copy(alpha = 0.1f), RoundedCornerShape(10.dp))
+        .background(HookedTheme.colors.surface.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
         .padding(15.dp)
     ) {
         Column {
-            Text("Total of 0 workflows")
-            Text("0 running, 0 paused")
+            Text("Total of 0 workflows", color = HookedTheme.colors.onCanvas)
+            Text("0 running, 0 paused", color = HookedTheme.colors.onCanvasMuted)
         }
     }
 }
@@ -134,12 +141,25 @@ fun WorkflowSearchBar() {
             onValueChange = {},
             placeholder = {Text("Search by name or services")},
             singleLine = true,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = HookedTheme.colors.surface.copy(alpha = 0.15f),
+                unfocusedContainerColor = HookedTheme.colors.surface.copy(alpha = 0.15f),
+                focusedBorderColor = HookedTheme.colors.onCanvas,
+                unfocusedBorderColor = HookedTheme.colors.onCanvasMuted,
+                focusedTextColor = HookedTheme.colors.onCanvas,
+                unfocusedTextColor = HookedTheme.colors.onCanvas,
+                focusedPlaceholderColor = HookedTheme.colors.onCanvasMuted,
+                unfocusedPlaceholderColor = HookedTheme.colors.onCanvasMuted,
+                focusedLeadingIconColor = HookedTheme.colors.onCanvasMuted,
+                unfocusedLeadingIconColor = HookedTheme.colors.onCanvasMuted,
+                cursorColor = HookedTheme.colors.onCanvas,
+            ),
             leadingIcon = {Icon(Icons.Filled.Search, contentDescription = null)})
 }
 
 @Composable
 fun WorkflowCardsList()
 {
-    LazyColumn(modifier = Modifier.background(Color.Blue)) {
+    LazyColumn {
     }
 }
