@@ -46,7 +46,7 @@ function LoginPage() {
     auth.service
       .providers()
       .then((list) => active && setProviders(list))
-      .catch(() => {}); // No buttons if the list can't be loaded.
+      .catch(() => {});
     return () => {
       active = false;
     };
