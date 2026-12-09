@@ -8,3 +8,4 @@
 .externalNativeBuild
 .cxx
 local.properties
+mobile-frontend/build
