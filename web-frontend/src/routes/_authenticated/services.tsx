@@ -13,7 +13,7 @@ function ServicesPage() {
       <h1 className="mb-4 text-2xl font-semibold">
         {t('pages.services.title')}
       </h1>
-      <p className="text-muted">{t('pages.services.empty')}</p>
+      <p className="text-on-canvas-muted">{t('pages.services.empty')}</p>
     </>
   );
 }

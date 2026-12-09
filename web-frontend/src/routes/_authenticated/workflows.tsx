@@ -13,7 +13,7 @@ function WorkflowsPage() {
       <h1 className="mb-4 text-2xl font-semibold">
         {t('pages.workflows.title')}
       </h1>
-      <p className="text-muted">{t('pages.workflows.empty')}</p>
+      <p className="text-on-canvas-muted">{t('pages.workflows.empty')}</p>
     </>
   );
 }
