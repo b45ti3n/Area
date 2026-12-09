@@ -19,7 +19,7 @@ type Connector = {
 |---|---|
 | `serviceId` | Must match the `id` of a service in the catalogue |
 | `reactions` | One handler per REAction of the service, under the REAction's `id` |
-| Handler input | The node's `params`, as saved in the workflow and validated against the catalogue's JSON Schema |
+| Handler input | The node's `params`, as saved in the workflow and validated against the catalogue's JSON Schema, with every `{{ … }}` replaced by its value ([api.md, section 8](api.md#8-workflows)) |
 | Handler output | The REAction's `outputs`, with the keys declared in the catalogue. Later nodes reference them: `{{ n2.messageId }}` |
 | Handler failure | The handler throws. The node is marked as failed |
 
@@ -44,7 +44,7 @@ sequenceDiagram
 
 1. **Registration.** When the app starts, `ConnectorRegistry` lists every connector once. Two connectors for the same service stop the app with an error.
 2. **Lookup.** To run a REAction node, the worker asks the registry for the handler with the node's `service` and `reaction`. An unknown service or REAction is an error, not a silent skip.
-3. **Run.** The worker calls the handler with the node's `params`. It saves the outputs in the node's run (`node_runs`), or marks the node as failed when the handler throws.
+3. **Run.** The worker renders the node's `params` (`renderParams` from `@app/templating`) and calls the handler with the result. A missing value fails the node before the handler is called. It saves the outputs in the node's run (`node_runs`), or marks the node as failed when the handler throws.
 
 ## Rules
 

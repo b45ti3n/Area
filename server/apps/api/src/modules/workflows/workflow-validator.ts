@@ -1,3 +1,9 @@
+import {
+  findTemplates,
+  hasStrayBraces,
+  hasTemplate,
+  type Reference,
+} from '@app/templating';
 import { Ajv, type ErrorObject, type Format, type ValidateFunction } from 'ajv';
 import { fullFormats } from 'ajv-formats/dist/formats.js';
 import type { FieldError } from '../../common/errors/api-error.js';
@@ -22,11 +28,6 @@ import {
 export const MAX_NODES = 50;
 
 const NODE_ID = /^[a-z][a-z0-9_]{0,31}$/;
-/** `{{ … }}`, the only syntax a template has. */
-const TEMPLATE = /\{\{(.*?)\}\}/g;
-/** What a template may hold: a node id and a key path, nothing else. */
-const REFERENCE =
-  /^([a-z][a-z0-9_]{0,31})\.([A-Za-z_][A-Za-z0-9_]*)(?:\.[A-Za-z0-9_]+)*$/;
 
 export type DefinitionCheck =
   | { valid: true; definition: WorkflowDefinition }
@@ -140,10 +141,6 @@ function acceptTemplates(format: Format): Format {
     } as Format;
   }
   return format;
-}
-
-function hasTemplate(value: string): boolean {
-  return value.includes('{{');
 }
 
 // ---------------------------------------------------------------------------------------
@@ -463,12 +460,10 @@ class RuleCheck {
 
     for (const [root, rootKeys] of values) {
       for (const [text, keys] of stringsIn(root, rootKeys)) {
-        const leftover = text.replace(TEMPLATE, '');
-        if (leftover.includes('{{') || leftover.includes('}}')) {
+        if (hasStrayBraces(text)) {
           this.reportNode(i, keys, 'invalid_template', { template: text });
         }
-        for (const [template, content] of text.matchAll(TEMPLATE)) {
-          const reference = REFERENCE.exec(content.trim());
+        for (const { template, reference } of findTemplates(text)) {
           if (!reference) {
             this.reportNode(i, keys, 'invalid_template', { template });
           } else if (upstream) {
@@ -482,7 +477,7 @@ class RuleCheck {
   private checkReference(
     i: number,
     keys: PropertyKey[],
-    [reference, nodeId, key]: RegExpExecArray,
+    { text: reference, nodeId, path: [key] }: Reference,
     upstream: Set<number>,
   ): void {
     const target = this.indexById.get(nodeId);

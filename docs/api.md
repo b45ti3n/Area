@@ -720,6 +720,9 @@ Decisions taken here:
 - **50 nodes is a safety limit, not a structural one.** The format itself has no maximum, so the four-reaction demo and longer chains are both valid.
 - **Templates only replace data.** `{{ … }}` holds a node id and a key path, nothing else: no expressions, no filters, no code. Anything else between braces is `invalid_template`.
 - **A template passes any `format`.** Its value is only known at run time, so `"to": "{{ trigger.from }}"` is valid where `params` expects an email. Its type and its reference are still checked: a template only fits where the schema expects a string.
+- **At run time, a template becomes text** (`@app/templating`, in `server/libs/templating/`). The engine replaces each `{{ node.key.path }}` in the node's `params` with the value found in the run: the trigger's payload under `trigger`, each earlier node's outputs under its id. The path goes into objects and arrays (`{{ trigger.attachments.0.name }}`). Strings stay as they are, numbers and booleans become their text (`42`, `true`), objects and arrays become JSON. Types are never kept, even when the template is the whole string. Keys and values without a template are kept as they are.
+- **A missing value fails the node.** A value is missing when its node has no outputs in the run, a key on the path is absent, or the value is `null`. An empty string `""` is a value. Rendering then fails, the node is `failed` and the run stops, as when a REAction fails. The error lists every missing value of the node, in the order they appear in `params`, with where each one is: `Missing values for {{ trigger.subject }} in name, {{ trigger.cc }} in embeds.0.title`. It never shows a value. Only a value's own keys are followed, so `{{ trigger.constructor }}` is missing, not code.
+- **Condition operands are not covered yet.** `is_empty` on `{{ trigger.subject }}` exists to test a missing value, so the operands of a `condition` node will not fail the same way. The rule is decided with the condition evaluator; `resolveReference` already returns the value with its type, or nothing, without failing.
 - **The shape comes first.** A definition that doesn't have the format above (a missing field, a wrong type, an unknown field outside `ui`, an unknown node `type`) also gives `workflow_invalid`, with the codes of `validation_failed` (`required`, `invalid_type`, `unknown_field`, `invalid_value`). The rules only run once the shape is right.
 - **A rule that depends on a broken one is skipped.** References (rule 13) are only followed through a valid graph (rules 1 to 9), and reachability (rule 9) needs exactly one trigger and unique ids. A trigger whose id isn't `trigger` gives `invalid_node_id` with `params.expected`.
 
@@ -946,6 +949,5 @@ The current [data model](data-model.md) does not cover everything above. To add,
 
 ## 12. Open points
 
-- **How the engine handles a missing value at run time** (for example `{{ trigger.subject }}` when the email has no subject). This document only says that references are checked when saving; the run-time rule belongs in the workflow model documentation.
 - **Which providers offer sign-in.** Google only for now; adding one is configuration, `/auth/providers` lists it.
 - **Supported languages.** `en` and `fr` are assumed.
