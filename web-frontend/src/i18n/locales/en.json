@@ -58,10 +58,54 @@
     "workflows": {
       "title": "My workflows",
       "empty": "You don't have any workflows yet."
+    }
+  },
+  "services": {
+    "title": "Services",
+    "intro": "Connect the services your workflows will use.",
+    "empty": "No services are available yet.",
+    "loadFailed": "We couldn't load the services.",
+    "retry": "Try again",
+    "statesUnavailable": "Your connections can't be shown yet: the server doesn't support it.",
+    "actions_one": "{{count}} trigger",
+    "actions_other": "{{count}} triggers",
+    "reactions_one": "{{count}} reaction",
+    "reactions_other": "{{count}} reactions",
+    "needsAccount": "Account needed",
+    "noAccount": "No account needed",
+    "status": {
+      "connectedAs": "Connected as {{account}}",
+      "needsReauth": "Reconnect needed",
+      "notConnected": "Not connected",
+      "added": "Added",
+      "notAdded": "Not added"
     },
-    "services": {
-      "title": "Services",
-      "empty": "The service catalogue will appear here."
+    "connect": "Connect {{service}}",
+    "reconnect": "Reconnect {{service}}",
+    "disconnect": "Disconnect {{service}}",
+    "add": "Add {{service}}",
+    "remove": "Remove {{service}}",
+    "disconnectTitle": "Disconnect {{service}}?",
+    "disconnectBody": "Hooked will no longer have access to {{account}}. Workflows that use {{service}} stop until you connect it again.",
+    "confirmDisconnect": "Disconnect",
+    "cancel": "Cancel",
+    "dismiss": "Dismiss",
+    "callback": {
+      "connected": "{{service}} is connected.",
+      "access_denied": "You cancelled the connection to {{service}}.",
+      "flow_expired": "The connection to {{service}} took too long. Please try again.",
+      "missing_scopes": "Hooked needs every permission it asked {{service}} for. Please try again and keep them all.",
+      "provider_error": "{{service}} didn't answer. Please try again later.",
+      "unknown": "We couldn't connect {{service}}. Please try again."
+    },
+    "errors": {
+      "service_in_use_one": "A workflow still uses {{service}}. Delete or change it first.",
+      "service_in_use_other": "{{count}} workflows still use {{service}}. Delete or change them first.",
+      "not_connected": "This isn't available yet: the server doesn't support it.",
+      "connection_required": "This service needs an account: connect it instead.",
+      "no_auth_needed": "This service needs no account: add it instead.",
+      "network": "Can't reach the server. Check your connection.",
+      "unknown": "Something went wrong. Please try again."
     }
   },
   "errors": {

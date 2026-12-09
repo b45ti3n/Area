@@ -58,10 +58,54 @@
     "workflows": {
       "title": "Mes workflows",
       "empty": "Vous n'avez pas encore de workflow."
+    }
+  },
+  "services": {
+    "title": "Services",
+    "intro": "Connectez les services que vos workflows vont utiliser.",
+    "empty": "Aucun service n'est encore disponible.",
+    "loadFailed": "Impossible de charger les services.",
+    "retry": "Réessayer",
+    "statesUnavailable": "Vos connexions ne peuvent pas encore être affichées : le serveur ne le permet pas.",
+    "actions_one": "{{count}} déclencheur",
+    "actions_other": "{{count}} déclencheurs",
+    "reactions_one": "{{count}} réaction",
+    "reactions_other": "{{count}} réactions",
+    "needsAccount": "Compte nécessaire",
+    "noAccount": "Aucun compte nécessaire",
+    "status": {
+      "connectedAs": "Connecté en tant que {{account}}",
+      "needsReauth": "À reconnecter",
+      "notConnected": "Non connecté",
+      "added": "Ajouté",
+      "notAdded": "Non ajouté"
     },
-    "services": {
-      "title": "Services",
-      "empty": "Le catalogue des services s'affichera ici."
+    "connect": "Connecter {{service}}",
+    "reconnect": "Reconnecter {{service}}",
+    "disconnect": "Déconnecter {{service}}",
+    "add": "Ajouter {{service}}",
+    "remove": "Retirer {{service}}",
+    "disconnectTitle": "Déconnecter {{service}} ?",
+    "disconnectBody": "Hooked n'aura plus accès à {{account}}. Les workflows qui utilisent {{service}} s'arrêtent jusqu'à ce que vous le reconnectiez.",
+    "confirmDisconnect": "Déconnecter",
+    "cancel": "Annuler",
+    "dismiss": "Fermer",
+    "callback": {
+      "connected": "{{service}} est connecté.",
+      "access_denied": "Vous avez annulé la connexion à {{service}}.",
+      "flow_expired": "La connexion à {{service}} a pris trop de temps. Veuillez réessayer.",
+      "missing_scopes": "Hooked a besoin de toutes les autorisations demandées à {{service}}. Réessayez en les gardant toutes.",
+      "provider_error": "{{service}} n'a pas répondu. Réessayez plus tard.",
+      "unknown": "Impossible de connecter {{service}}. Veuillez réessayer."
+    },
+    "errors": {
+      "service_in_use_one": "Un workflow utilise encore {{service}}. Supprimez-le ou modifiez-le d'abord.",
+      "service_in_use_other": "{{count}} workflows utilisent encore {{service}}. Supprimez-les ou modifiez-les d'abord.",
+      "not_connected": "Ce n'est pas encore disponible : le serveur ne le permet pas.",
+      "connection_required": "Ce service nécessite un compte : connectez-le plutôt.",
+      "no_auth_needed": "Ce service ne nécessite aucun compte : ajoutez-le plutôt.",
+      "network": "Impossible de joindre le serveur. Vérifiez votre connexion.",
+      "unknown": "Une erreur est survenue. Veuillez réessayer."
     }
   },
   "errors": {
