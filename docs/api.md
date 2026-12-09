@@ -720,6 +720,9 @@ Decisions taken here:
 - **A condition needs at least one branch.** A condition with no outgoing edge would do nothing.
 - **50 nodes is a safety limit, not a structural one.** The format itself has no maximum, so the four-reaction demo and longer chains are both valid.
 - **Templates only replace data.** `{{ … }}` holds a node id and a key path, nothing else: no expressions, no filters, no code. Anything else between braces is `invalid_template`.
+- **A template passes any `format`.** Its value is only known at run time, so `"to": "{{ trigger.from }}"` is valid where `params` expects an email. Its type and its reference are still checked: a template only fits where the schema expects a string.
+- **The shape comes first.** A definition that doesn't have the format above (a missing field, a wrong type, an unknown field outside `ui`, an unknown node `type`) also gives `workflow_invalid`, with the codes of `validation_failed` (`required`, `invalid_type`, `unknown_field`, `invalid_value`). The rules only run once the shape is right.
+- **A rule that depends on a broken one is skipped.** References (rule 13) are only followed through a valid graph (rules 1 to 9), and reachability (rule 9) needs exactly one trigger and unique ids. A trigger whose id isn't `trigger` gives `invalid_node_id` with `params.expected`.
 
 Example error:
 
@@ -768,6 +771,7 @@ Not paginated: a user has a bounded number of workflows.
 { "name": "Save urgent mails", "definition": { "nodes": [ "…" ], "edges": [ "…" ] } }
 ```
 
+- `name` is trimmed, 1 to 100 characters, and need not be unique.
 - Validates, then writes `workflows` and `workflow_triggers` in one transaction.
 - A new workflow is **disabled**. Saving is allowed even if services are not connected yet; enabling is not.
 - Returns `201` with the full workflow (as `GET /workflows/{id}`) and a `Location` header.
@@ -936,7 +940,6 @@ The current [data model](data-model.md) does not cover everything above. To add,
 | Table `email_tokens(token_hash PK, user_id, purpose 'verify'\|'reset', expires_at, used_at)` | Email confirmation and password reset |
 | Table `login_codes(code_hash PK, user_id, client, expires_at)` | `/auth/oidc/exchange` |
 | `oauth_flows.purpose` accepts `'link'` | `/me/identities/{provider}/authorize` |
-| `workflows.version integer`, `workflows.updated_at timestamptz` | `version_conflict` on `PUT`, `updatedAt` |
 | `runs.test boolean` | `/workflows/{id}/test` |
 | `connections.status`: drop `'revoked'` (a disconnected service has no row) | Matches [section 7](#7-services-of-the-user) |
 
