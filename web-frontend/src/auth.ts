@@ -6,7 +6,7 @@
  * routes and the logout flow can be built and tested. #83 replaces the inside
  * of login()/logout() with real API calls; the interface stays the same.
  */
-const STORAGE_KEY = 'area.session';
+const STORAGE_KEY = 'hooked.session';
 
 type Listener = () => void;
 

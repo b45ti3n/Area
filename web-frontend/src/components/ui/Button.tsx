@@ -19,10 +19,10 @@ const variants: Record<ButtonVariant, string> = {
   primary:
     'bg-primary text-primary-contrast data-[hovered]:bg-primary-hover data-[pressed]:bg-primary-hover',
   secondary:
-    'border border-border bg-surface text-text data-[hovered]:bg-background data-[pressed]:bg-background',
+    'border border-border bg-surface text-text data-[hovered]:bg-subtle data-[pressed]:bg-subtle',
   danger:
-    'bg-danger text-white data-[hovered]:bg-danger-hover data-[pressed]:bg-danger-hover',
-  ghost: 'text-text data-[hovered]:bg-background data-[pressed]:bg-background',
+    'bg-danger text-danger-contrast data-[hovered]:bg-danger-hover data-[pressed]:bg-danger-hover',
+  ghost: 'text-text data-[hovered]:bg-subtle data-[pressed]:bg-subtle',
 };
 
 /** Accessible button: keyboard, focus ring and press states come from React Aria. */

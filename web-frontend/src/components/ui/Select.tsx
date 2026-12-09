@@ -69,7 +69,7 @@ export function Select({
             <ListBoxItem
               id={option.id}
               textValue={option.label}
-              className="cursor-default rounded px-3 py-2 text-sm outline-none data-[focused]:bg-background data-[selected]:font-semibold"
+              className="cursor-default rounded px-3 py-2 text-sm outline-none data-[focused]:bg-subtle data-[selected]:font-semibold"
             >
               {option.label}
             </ListBoxItem>

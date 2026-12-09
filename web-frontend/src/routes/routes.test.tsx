@@ -92,6 +92,6 @@ describe('language switcher', () => {
       await screen.findByRole('heading', { name: 'Mes workflows' }),
     ).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('fr');
-    expect(localStorage.getItem('area.language')).toBe('fr');
+    expect(localStorage.getItem('hooked.language')).toBe('fr');
   });
 });

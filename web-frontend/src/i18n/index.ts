@@ -31,7 +31,7 @@ void i18n
     load: 'languageOnly',
     detection: {
       order: ['localStorage', 'navigator'],
-      lookupLocalStorage: 'area.language',
+      lookupLocalStorage: 'hooked.language',
       caches: ['localStorage'],
     },
     interpolation: { escapeValue: false }, // React already escapes

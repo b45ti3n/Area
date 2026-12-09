@@ -8,6 +8,9 @@ import { createErrorMiddleware } from './api/errors';
 import { auth } from './auth';
 import { toastQueue } from './components/ui/toastQueue';
 import { router } from './router';
+import { initTheme } from './theme';
+
+initTheme();
 
 // Global API error handling. Wired here, not in client.ts, so the API client
 // does not import the router (the routes will import the client).

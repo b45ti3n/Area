@@ -1,12 +1,14 @@
 {
   "app": {
-    "name": "AREA",
-    "tagline": "Connect your services and automate your workflows."
+    "name": "Hooked",
+    "tagline": "Hook your services together and automate your workflows."
   },
   "nav": {
     "label": "Main navigation",
     "workflows": "Workflows",
-    "services": "Services"
+    "services": "Services",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
   },
   "auth": {
     "logout": "Log out",
@@ -45,5 +47,11 @@
     "close": "Close",
     "dismiss": "Dismiss notification",
     "notifications": "Notifications"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
   }
 }

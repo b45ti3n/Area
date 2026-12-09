@@ -5,7 +5,7 @@ import { Button } from './ui/Button';
 
 const navLinkClass =
   'rounded-md px-3 py-2 text-sm font-medium text-muted outline-none hover:text-text focus-visible:outline-2 focus-visible:outline-focus';
-const activeNavLinkClass = 'bg-background !text-text';
+const activeNavLinkClass = 'bg-subtle !text-text';
 
 /** Top bar of the app shell: logo, main nav, language switcher and logout. */
 export function AppHeader() {
