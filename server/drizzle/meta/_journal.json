@@ -15,6 +15,13 @@
       "when": 1796745639644,
       "tag": "0001_mysterious_lockjaw",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796830284936,
+      "tag": "0002_workflow_version",
+      "breakpoints": true
     }
   ]
 }
