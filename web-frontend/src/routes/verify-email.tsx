@@ -5,11 +5,6 @@ import { useAuthErrorMessage } from '../auth/useAuthErrorMessage';
 import { AuthLayout } from '../components/AuthLayout';
 import { FormAlert } from '../components/FormAlert';
 
-/**
- * Landing page of the confirmation email: <web>/verify-email?token=…
- * The token works once, so it is sent from the route loader (once per
- * visit), not from an effect that React may run twice.
- */
 export const Route = createFileRoute('/verify-email')({
   validateSearch: (search: Record<string, unknown>) => ({
     token: typeof search.token === 'string' ? search.token : undefined,
@@ -28,6 +23,11 @@ export const Route = createFileRoute('/verify-email')({
   component: VerifyEmailPage,
 });
 
+/**
+ * Landing page of the confirmation email: <web>/verify-email?token=…
+ * The token works once, so it is sent from the route loader (once per
+ * visit), not from an effect that React may run twice.
+ */
 function VerifyEmailPage() {
   const { t } = useTranslation();
   const errorMessage = useAuthErrorMessage();

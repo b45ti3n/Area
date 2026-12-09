@@ -1,5 +1,13 @@
 import { AuthError, type AuthService, type Tokens } from './service';
 
+const COOKIE_KEY = 'hooked.standInRefresh';
+
+const tokens = (): Tokens => ({
+  accessToken: 'stand-in-token',
+  expiresIn: 900,
+});
+const notConnected = () => Promise.reject(new AuthError('not_connected'));
+
 /**
  * TEMPORARY stand-in until the server has its auth routes (docs/api.md).
  *
@@ -10,14 +18,6 @@ import { AuthError, type AuthService, type Tokens } from './service';
  *
  * Replace it with an HTTP implementation of AuthService; no page changes.
  */
-const COOKIE_KEY = 'hooked.standInRefresh';
-
-const tokens = (): Tokens => ({
-  accessToken: 'stand-in-token',
-  expiresIn: 900,
-});
-const notConnected = () => Promise.reject(new AuthError('not_connected'));
-
 export function createStandInAuthService(
   storage: Storage = sessionStorage,
 ): AuthService {

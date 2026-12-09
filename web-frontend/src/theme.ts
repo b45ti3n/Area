@@ -1,9 +1,3 @@
-/**
- * Light / dark mode. The preference ("light", "dark" or "system") is saved in
- * localStorage; "system" follows the OS setting and its changes. The resolved
- * theme is set as <html data-theme="…">, which switches the color tokens in
- * index.css. index.html applies it before the first paint to avoid a flash.
- */
 export const THEME_PREFERENCES = ['light', 'dark', 'system'] as const;
 export type ThemePreference = (typeof THEME_PREFERENCES)[number];
 export type Theme = 'light' | 'dark';
@@ -40,7 +34,11 @@ export function subscribeTheme(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-/** Applies the saved theme and follows OS changes. Call once at startup. */
+/**
+ * Applies the saved theme as <html data-theme="…">, which switches the color
+ * tokens in index.css, and follows OS changes when the preference is "system".
+ * Call once at startup; index.html already applies it before the first paint.
+ */
 export function initTheme() {
   apply();
   darkQuery()?.addEventListener('change', () => {

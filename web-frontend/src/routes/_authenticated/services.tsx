@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
-// Placeholder: the service catalogue is built in #84.
 export const Route = createFileRoute('/_authenticated/services')({
   component: ServicesPage,
 });

@@ -5,11 +5,6 @@ import { useAuthErrorMessage } from '../../auth/useAuthErrorMessage';
 import { AuthLayout } from '../../components/AuthLayout';
 import { FormAlert } from '../../components/FormAlert';
 
-/**
- * Where the server sends the browser back after "Sign in with…":
- * <web>/auth/callback?code=… on success, ?error=<code> on failure
- * (docs/api.md, OIDC callback). The one-time code is swapped for tokens.
- */
 export const Route = createFileRoute('/auth/callback')({
   validateSearch: (search: Record<string, unknown>) => ({
     code: typeof search.code === 'string' ? search.code : undefined,
@@ -29,6 +24,11 @@ export const Route = createFileRoute('/auth/callback')({
   component: CallbackPage,
 });
 
+/**
+ * Where the server sends the browser back after "Sign in with…":
+ * <web>/auth/callback?code=… on success, ?error=<code> on failure
+ * (docs/api.md, OIDC callback). The one-time code is swapped for tokens.
+ */
 function CallbackPage() {
   const { t } = useTranslation();
   const errorMessage = useAuthErrorMessage();

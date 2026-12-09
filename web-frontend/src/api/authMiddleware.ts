@@ -25,7 +25,6 @@ export function createAuthMiddleware(
     onRequest({ request, schemaPath, id }) {
       const token = tokens.getAccessToken();
       if (token) request.headers.set('Authorization', `Bearer ${token}`);
-      // Keep a copy: the body of the original is consumed when it is sent.
       if (!isAuthRoute(schemaPath)) replays.set(id, request.clone());
       return request;
     },

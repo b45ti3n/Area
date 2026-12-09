@@ -1,7 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
-// Placeholder: the workflow list is built in #86.
 export const Route = createFileRoute('/_authenticated/workflows')({
   component: WorkflowsPage,
 });

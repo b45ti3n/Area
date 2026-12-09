@@ -10,5 +10,4 @@ export type {
 } from './service';
 export type { Session } from './session';
 
-/** The app's session. Swap the stand-in for the HTTP service once the server is ready. */
 export const auth = createSession(createStandInAuthService());

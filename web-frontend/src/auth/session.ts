@@ -2,16 +2,6 @@ import type { AuthService, Tokens } from './service';
 
 type Listener = () => void;
 
-/**
- * The signed-in state of the web client (docs/api.md, "Authentication"):
- *
- * - the access token lives in memory only, never in storage, so a script
- *   injected in the page cannot read it from there;
- * - the refresh token is an httpOnly cookie the browser sends to
- *   /auth/refresh, so after a reload `restore()` gets a new access token;
- * - concurrent refreshes share one request, because the server rotates the
- *   refresh token on every use and treats reuse as theft.
- */
 export interface Session {
   readonly service: AuthService;
   isAuthenticated(): boolean;
@@ -27,6 +17,16 @@ export interface Session {
   subscribe(listener: Listener): () => void;
 }
 
+/**
+ * The signed-in state of the web client (docs/api.md, "Authentication"):
+ *
+ * - the access token lives in memory only, never in storage, so a script
+ *   injected in the page cannot read it from there;
+ * - the refresh token is an httpOnly cookie the browser sends to
+ *   /auth/refresh, so after a reload `restore()` gets a new access token;
+ * - concurrent refreshes share one request, because the server rotates the
+ *   refresh token on every use and treats reuse as theft.
+ */
 export function createSession(service: AuthService): Session {
   let accessToken: string | null = null;
   let triedRestore = false;
@@ -76,7 +76,6 @@ export function createSession(service: AuthService): Session {
         triedRestore = true;
         return refresh();
       }
-      // A refresh may still be running for another caller: wait for it.
       return refreshing ?? Promise.resolve(false);
     },
 

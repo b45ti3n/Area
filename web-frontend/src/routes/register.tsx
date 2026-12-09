@@ -9,7 +9,6 @@ import { FormAlert } from '../components/FormAlert';
 import { Button } from '../components/ui/Button';
 import { TextField } from '../components/ui/TextField';
 
-// Password rules from docs/api.md (POST /auth/register).
 export const PASSWORD_MIN = 10;
 export const PASSWORD_MAX = 128;
 
@@ -39,7 +38,6 @@ function RegisterPage() {
     return null;
   };
 
-  /** Turns a 422 from the server into messages under the matching fields. */
   const toFieldErrors = (caught: AuthError) =>
     Object.fromEntries(
       caught.fieldErrors.map(({ path, code }) => {

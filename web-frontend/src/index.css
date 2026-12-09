@@ -1,32 +1,17 @@
 @import 'tailwindcss';
 
-/* `dark:` utilities follow the theme picked in the app, not only the OS. */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
-/*
- * Hooked design tokens.
- *
- * Light mode is the beach-to-deep-water palette (Pantone: Corsair,
- * Tumultuous Sea, Blue Turquoise, Angel Blue, Mary's Rose). Dark mode is the
- * deep-sea palette (#163665, #2483B3, #82D7E1, #CB9FBF, #906FAC).
- *
- * Components only use the Tailwind names below (bg-canvas, text-muted, ...),
- * never raw colors. Every text/background pair is checked against WCAG AA
- * (4.5:1 for text, 3:1 for borders and focus rings).
- */
 :root {
   color-scheme: light;
 
-  /* Main app area (behind the pages) and the text on it. */
   --canvas: #2e6c85;
   --on-canvas: #ffffff;
   --on-canvas-muted: #d7ebf0;
 
-  /* Sidebar. */
   --sidebar: #eef4f5;
   --sidebar-active: #d3e6ea;
 
-  /* Cards, forms, popovers. */
   --surface: #f7fafa;
   --subtle: #e3eef0;
   --text: #12313c;
@@ -37,7 +22,6 @@
   --primary-hover: #1f4553;
   --primary-contrast: #ffffff;
 
-  /* Highlighted card (Mary's Rose) and decorative sea colors. */
   --accent: #f2d3d6;
   --accent-text: #12313c;
   --turquoise: #6fb3ad;
@@ -50,7 +34,6 @@
 
   --focus: #2483b3;
 
-  /* Sign-in pages: sea gradient from shallow to deep water. */
   --sea-top: #6fb3ad;
   --sea-bottom: #2b5a6c;
 }
@@ -91,7 +74,6 @@
   --sea-bottom: #0b1c38;
 }
 
-/* On the teal/navy canvas the focus ring needs its own color to stay visible. */
 .on-canvas {
   --focus: var(--on-canvas);
 }

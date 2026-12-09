@@ -9,7 +9,6 @@ export const router = createRouter({
   scrollRestoration: true,
 });
 
-// Makes <Link to>, navigate() and route params type-checked across the app.
 declare module '@tanstack/react-router' {
   interface Register {
     router: typeof router;

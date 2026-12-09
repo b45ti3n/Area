@@ -1,12 +1,5 @@
-/**
- * What the web client needs from the server to sign users in, following the
- * contract in docs/api.md (sections 3 and 4). Pages only talk to this
- * interface, so plugging in the real HTTP calls later changes no page.
- */
 export interface Tokens {
-  /** JWT sent as `Authorization: Bearer …`. Kept in memory only. */
   accessToken: string;
-  /** Lifetime of the access token, in seconds. */
   expiresIn: number;
 }
 
@@ -40,7 +33,6 @@ export interface AuthService {
   exchangeCode(code: string): Promise<Tokens>;
 }
 
-/** Error `code`s from docs/api.md that the auth pages handle, plus client-side ones. */
 export type AuthErrorCode =
   | 'invalid_credentials'
   | 'email_not_verified'
@@ -49,15 +41,11 @@ export type AuthErrorCode =
   | 'invalid_refresh_token'
   | 'validation_failed'
   | 'rate_limited'
-  /** The server's auth routes are not connected yet. */
   | 'not_connected'
-  /** The server could not be reached. */
   | 'network'
   | 'unknown';
 
-/** A field problem from a `422 validation_failed` answer. */
 export interface FieldError {
-  /** JSON Pointer to the field, e.g. "/password". */
   path: string;
   code: string;
   params?: Record<string, unknown>;

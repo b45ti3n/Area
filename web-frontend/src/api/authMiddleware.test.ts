@@ -15,7 +15,6 @@ function setup({ refreshWorks }: { refreshWorks: boolean }) {
       return true;
     }),
   };
-  // The server accepts only the new token.
   const server = vi.fn<typeof fetch>(async (input) =>
     (input as Request).headers.get('Authorization') === 'Bearer new-token'
       ? Response.json({ ok: true })
@@ -26,7 +25,6 @@ function setup({ refreshWorks }: { refreshWorks: boolean }) {
     onError: vi.fn<ApiErrorHandlers['onError']>(),
   };
   const client = createClient({ baseUrl: 'http://api.test', fetch: server });
-  // Registered first, so its onResponse sees the final answer.
   client.use(createErrorMiddleware(handlers));
   client.use(createAuthMiddleware(tokens, server));
   return { client: client as unknown as AnyClient, tokens, server, handlers };

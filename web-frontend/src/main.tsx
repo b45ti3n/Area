@@ -13,13 +13,8 @@ import { initTheme } from './theme';
 
 initTheme();
 
-// Pages shown before signing in, where a 401 is an answer for the form.
 const PUBLIC_PATHS = ['/login', '/register', '/verify-email', '/auth/callback'];
 
-// Global API error handling. Wired here, not in client.ts, so the API client
-// does not import the router (the routes will import the client).
-// The error middleware is registered first so it sees the final response,
-// after the auth middleware has tried a refresh.
 api.use(
   createErrorMiddleware({
     onUnauthorized() {
