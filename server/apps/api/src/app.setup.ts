@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Env } from './config/env.js';
+import type { Env } from './config/env.validation.js';
 
 /** What the app needs besides its modules. Shared by `main.ts` and the e2e tests. */
 export function configureApp(app: INestApplication): void {

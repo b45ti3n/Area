@@ -71,7 +71,7 @@ sequenceDiagram
 
 1. Write `<service>.connector.ts` in `server/libs/connectors/src/`: a `Connector` whose `serviceId` and REAction ids match the catalogue.
 2. Add it to the `CONNECTORS` list in `connector.registry.ts`.
-3. Describe the service in the catalogue (`server/apps/api/src/catalog/catalog.data.ts`) if it is not there yet.
+3. Describe the service in the catalogue (`server/apps/api/src/modules/catalog/catalog.data.ts`) if it is not there yet.
 4. Write `<service>.connector.spec.ts`. Replace `fetch` with a mock (`vi.stubGlobal('fetch', ...)`): tests never call the real service.
 
 ## Not covered yet
