@@ -143,6 +143,7 @@ TODO: the features selected from the catalogue, with the owner of each one and w
 | [Architecture decisions](docs/adr/) | Important decisions, alternatives considered, consequences and later revisions | Available: [ADR 0001](docs/adr/0001-backend-nestjs-typescript.md) |
 | Workflow model and failure semantics | How workflows run and what happens when they fail | TODO |
 | [Data model](docs/data-model.md) | Tables, relations, design and security choices, how external identities are linked to local users, how to change the schema | Available |
+| [Connectors](docs/connectors.md) | Connector contract, lifecycle, rules, existing connectors, how to add one | Available |
 | `HOWTOCONTRIBUTE.md` | How to add a Service, an Action, a REAction or a workflow node | TODO |
 | Accessibility audit report | Method, tools, screens, findings (WCAG AA) | TODO |
 

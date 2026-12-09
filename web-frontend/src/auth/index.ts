@@ -1,5 +1,6 @@
+import { config } from '../config';
+import { createHttpAuthService } from './httpService';
 import { createSession } from './session';
-import { createStandInAuthService } from './standInService';
 
 export { AuthError, authErrorCode } from './service';
 export type {
@@ -10,4 +11,4 @@ export type {
 } from './service';
 export type { Session } from './session';
 
-export const auth = createSession(createStandInAuthService());
+export const auth = createSession(createHttpAuthService(config.apiBaseUrl));
