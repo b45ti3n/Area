@@ -73,10 +73,27 @@ generated from them by the Vite plugin when `pnpm dev` or `pnpm build` runs: com
 never edit it.
 
 Pages that need a session go in `src/routes/_authenticated/`. The `_authenticated`
-layout adds the header and sends logged-out visitors to `/login?redirect=…`.
+layout adds the sidebar and sends signed-out visitors to `/login?redirect=…`.
+Pages shown before signing in (`/login`, `/register`, `/verify-email`,
+`/auth/callback`) use `AuthLayout`.
 
-The session store (`src/auth.ts`) is **temporary**: until the server has its
-authentication routes (#44, #83), any username and password log you in.
+### Authentication
+
+Sign-in follows the contract in [`docs/api.md`](../docs/api.md) (sections 3 and 4):
+
+- Pages only talk to the `AuthService` interface (`src/auth/service.ts`): register,
+  verify email, login, refresh, logout, providers, and the "Sign in with…" flow.
+- `src/auth/session.ts` keeps the **access token in memory only**. The refresh token is
+  an `httpOnly` cookie set by the server, so after a reload the app calls
+  `/auth/refresh` to get a new access token (`auth.restore()`).
+- The API client sends `Authorization: Bearer …` and, on a 401, refreshes once and
+  replays the request (`src/api/authMiddleware.ts`).
+- Error `code`s from the server are shown as translated messages (`errors.codes.*`).
+
+**Temporary:** the server has no auth routes yet, so `src/auth/standInService.ts`
+stands in: any email and password sign you in, and register, email confirmation and
+"Sign in with…" answer `not_connected`. To connect the server, write an HTTP
+`AuthService` and use it in `src/auth/index.ts`; no page changes.
 
 ### Components
 
@@ -85,6 +102,16 @@ rather than raw `<button>`/`<input>`: keyboard, focus and screen-reader support 
 React Aria. Style with Tailwind classes and the tokens in `src/index.css`
 (`bg-primary`, `text-muted`, …), not raw colors. React Aria states are styled with
 `data-*` variants, for example `data-[pressed]:bg-primary-hover`.
+
+### Theme
+
+Hooked has a light mode (beach-to-deep-water palette, teal app area) and a dark mode
+(deep-sea palette). Every token has a value for each mode in `src/index.css`, so a
+component styled with tokens works in both. Text on the app area uses
+`text-on-canvas`, and the `on-canvas` class keeps focus rings visible there. When you
+add or change a token, check its contrast for both modes (WCAG AA: 4.5:1 for text,
+3:1 for borders and focus rings). The user picks light, dark or system in the
+sidebar; the choice is saved in `localStorage` (`src/theme.ts`).
 
 Show a toast from anywhere, including outside React:
 
@@ -96,8 +123,9 @@ toastQueue.add({ title: 'Workflow saved', tone: 'success' }, { timeout: 5000 });
 
 ### API errors
 
-`src/main.tsx` installs a middleware on the API client: a **401** logs the user out
-and sends them to `/login` (except on `/login` itself), any other error status or a
+`src/main.tsx` installs two middlewares on the API client. After the auth middleware
+has tried a refresh, a **401** logs the user out and sends them to `/login` (except on
+the sign-in pages, where the form shows the error); any other error status or a
 network failure shows an error toast. The caller still gets the response, so a form
 can show its own validation errors.
 

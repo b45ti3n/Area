@@ -18,5 +18,4 @@ export function createApiClient(options: ClientOptions = {}) {
   });
 }
 
-/** The client to use in the app. */
 export const api = createApiClient();

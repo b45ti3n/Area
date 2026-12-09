@@ -1,32 +1,114 @@
 @import 'tailwindcss';
 
-/*
- * Design tokens. Components use these through Tailwind classes
- * (bg-primary, text-muted, ...), never raw colors, so the look can be
- * changed here in one place.
- */
-@theme {
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  color-scheme: light;
+
+  --canvas: #2e6c85;
+  --on-canvas: #ffffff;
+  --on-canvas-muted: #d7ebf0;
+
+  --sidebar: #eef4f5;
+  --sidebar-active: #d3e6ea;
+
+  --surface: #f7fafa;
+  --subtle: #e3eef0;
+  --text: #12313c;
+  --muted: #4a6670;
+  --border: #6e8c96;
+
+  --primary: #2b5a6c;
+  --primary-hover: #1f4553;
+  --primary-contrast: #ffffff;
+
+  --accent: #f2d3d6;
+  --accent-text: #12313c;
+  --turquoise: #6fb3ad;
+  --angel: #93c4cf;
+
+  --danger: #b3263e;
+  --danger-hover: #921d31;
+  --danger-contrast: #ffffff;
+  --success: #196b56;
+
+  --focus: #2483b3;
+
+  --sea-top: #6fb3ad;
+  --sea-bottom: #2b5a6c;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --canvas: #0f2547;
+  --on-canvas: #e8f6f9;
+  --on-canvas-muted: #a9c6da;
+
+  --sidebar: #0b1c38;
+  --sidebar-active: #1d3f73;
+
+  --surface: #163665;
+  --subtle: #1d4378;
+  --text: #e8f6f9;
+  --muted: #a9c6da;
+  --border: #6e97cc;
+
+  --primary: #82d7e1;
+  --primary-hover: #a5e3ea;
+  --primary-contrast: #0b1c38;
+
+  --accent: #cb9fbf;
+  --accent-text: #0b1c38;
+  --turquoise: #82d7e1;
+  --angel: #906fac;
+
+  --danger: #ff9aae;
+  --danger-hover: #ffb8c6;
+  --danger-contrast: #0b1c38;
+  --success: #7fdbb6;
+
+  --focus: #82d7e1;
+
+  --sea-top: #2483b3;
+  --sea-bottom: #0b1c38;
+}
+
+.on-canvas {
+  --focus: var(--on-canvas);
+}
+
+@theme inline {
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  --color-surface: #ffffff;
-  --color-background: #f6f7f9;
-  --color-border: #d4d7dd;
-  --color-text: #1b1f24;
-  --color-muted: #5b6270;
-
-  --color-primary: #3b4fd8;
-  --color-primary-hover: #2f40b3;
-  --color-primary-contrast: #ffffff;
-
-  --color-danger: #c62f3b;
-  --color-danger-hover: #a3242f;
-  --color-success: #1f7a4d;
-
-  --color-focus: #3b4fd8;
+  --color-canvas: var(--canvas);
+  --color-on-canvas: var(--on-canvas);
+  --color-on-canvas-muted: var(--on-canvas-muted);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-contrast: var(--primary-contrast);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-turquoise: var(--turquoise);
+  --color-angel: var(--angel);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-contrast: var(--danger-contrast);
+  --color-success: var(--success);
+  --color-focus: var(--focus);
+  --color-sea-top: var(--sea-top);
+  --color-sea-bottom: var(--sea-bottom);
 }
 
 @layer base {
   html {
-    @apply bg-background font-sans text-text antialiased;
+    @apply bg-canvas font-sans text-text antialiased;
   }
 }

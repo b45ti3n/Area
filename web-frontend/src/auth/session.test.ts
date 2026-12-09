@@ -1,0 +1,88 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createFakeAuthService } from '../test/fakeAuthService';
+import { AuthError, type AuthService } from './service';
+import { createSession } from './session';
+
+describe('session', () => {
+  it('keeps the access token in memory after login, not in storage', async () => {
+    const session = createSession(createFakeAuthService());
+    await session.login('ada@example.com', 'correct horse battery');
+
+    expect(session.isAuthenticated()).toBe(true);
+    expect(session.getAccessToken()).toBe('access-1');
+    expect(
+      JSON.stringify({ ...localStorage, ...sessionStorage }),
+    ).not.toContain('access-1');
+  });
+
+  it('restores the session with the refresh cookie, once per page load', async () => {
+    const service = createFakeAuthService();
+    const session = createSession(service);
+
+    const [first, second] = await Promise.all([
+      session.restore(),
+      session.restore(),
+    ]);
+    expect(first).toBe(true);
+    expect(second).toBe(true);
+    expect(service.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('stays signed out when there is no refresh cookie, without retrying', async () => {
+    const service = createFakeAuthService({
+      refresh: vi.fn<AuthService['refresh']>(() =>
+        Promise.reject(new AuthError('invalid_refresh_token')),
+      ),
+    });
+    const session = createSession(service);
+
+    expect(await session.restore()).toBe(false);
+    expect(await session.restore()).toBe(false);
+    expect(service.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('shares one refresh between concurrent callers', async () => {
+    const service = createFakeAuthService();
+    const session = createSession(service);
+    await Promise.all([
+      session.refresh(),
+      session.refresh(),
+      session.refresh(),
+    ]);
+    expect(service.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('is signed out after a failed refresh', async () => {
+    const service = createFakeAuthService({
+      refresh: vi.fn<AuthService['refresh']>(() =>
+        Promise.reject(new AuthError('invalid_refresh_token')),
+      ),
+    });
+    const session = createSession(service);
+    await session.login('ada@example.com', 'correct horse battery');
+
+    expect(await session.refresh()).toBe(false);
+    expect(session.isAuthenticated()).toBe(false);
+    expect(await session.restore()).toBe(false);
+  });
+
+  it('logs out locally even if the server call fails', async () => {
+    const service = createFakeAuthService({
+      logout: vi.fn<AuthService['logout']>(() =>
+        Promise.reject(new Error('offline')),
+      ),
+    });
+    const session = createSession(service);
+    await session.login('ada@example.com', 'correct horse battery');
+    await session.logout();
+    expect(session.isAuthenticated()).toBe(false);
+  });
+
+  it('signs in with a provider code', async () => {
+    const service = createFakeAuthService();
+    const session = createSession(service);
+    await session.completeProviderSignIn('one-time');
+    expect(service.exchangeCode).toHaveBeenCalledWith('one-time');
+    expect(session.isAuthenticated()).toBe(true);
+  });
+});

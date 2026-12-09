@@ -4,20 +4,23 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import i18n from './i18n';
 import { api } from './api/client';
+import { createAuthMiddleware } from './api/authMiddleware';
 import { createErrorMiddleware } from './api/errors';
 import { auth } from './auth';
 import { toastQueue } from './components/ui/toastQueue';
 import { router } from './router';
+import { initTheme } from './theme';
 
-// Global API error handling. Wired here, not in client.ts, so the API client
-// does not import the router (the routes will import the client).
+initTheme();
+
+const PUBLIC_PATHS = ['/login', '/register', '/verify-email', '/auth/callback'];
+
 api.use(
   createErrorMiddleware({
     onUnauthorized() {
       const { pathname, href } = router.state.location;
-      // On /login a 401 means "wrong password": the form shows that itself.
-      if (pathname === '/login') return;
-      auth.logout();
+      if (PUBLIC_PATHS.includes(pathname)) return;
+      void auth.logout();
       toastQueue.add(
         { title: i18n.t('errors.sessionExpired'), tone: 'info' },
         { timeout: 5000 },
@@ -32,6 +35,7 @@ api.use(
     },
   }),
 );
+api.use(createAuthMiddleware(auth));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

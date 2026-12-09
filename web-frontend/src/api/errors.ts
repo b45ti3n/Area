@@ -23,7 +23,6 @@ export function createErrorMiddleware(handlers: ApiErrorHandlers): Middleware {
     },
     onError() {
       handlers.onError(null);
-      // Returning nothing lets openapi-fetch re-throw the original error.
     },
   };
 }

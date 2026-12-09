@@ -14,7 +14,6 @@ export const resources = {
 
 /** Keeps <html lang> in step with the UI language, for screen readers. */
 function syncHtmlLang() {
-  // resolvedLanguage is "en" or "fr", even when the browser says "en-US".
   document.documentElement.lang = i18n.resolvedLanguage ?? 'en';
 }
 
@@ -31,7 +30,7 @@ void i18n
     load: 'languageOnly',
     detection: {
       order: ['localStorage', 'navigator'],
-      lookupLocalStorage: 'area.language',
+      lookupLocalStorage: 'hooked.language',
       caches: ['localStorage'],
     },
     interpolation: { escapeValue: false }, // React already escapes

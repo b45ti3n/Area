@@ -1,21 +1,52 @@
 {
   "app": {
-    "name": "AREA",
-    "tagline": "Connect your services and automate your workflows."
+    "name": "Hooked",
+    "tagline": "Hook your services together and automate your workflows."
   },
   "nav": {
     "label": "Main navigation",
     "workflows": "Workflows",
-    "services": "Services"
+    "services": "Services",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
   },
   "auth": {
     "logout": "Log out",
+    "standInNotice": "Temporary: the server is not ready yet, so any email and password sign you in, and the other sign-in features are not available.",
     "login": {
-      "title": "Log in",
-      "username": "Username",
+      "title": "Sign in",
+      "email": "Email",
       "password": "Password",
-      "submit": "Log in",
-      "placeholderNotice": "Temporary login: any username and password work until the server's authentication is ready."
+      "submit": "Sign in",
+      "or": "or",
+      "withProvider": "Sign in with {{provider}}",
+      "noAccount": "Don't have an account?",
+      "register": "Create one"
+    },
+    "register": {
+      "title": "Create your account",
+      "email": "Email",
+      "password": "Password",
+      "passwordHint": "At least 10 characters.",
+      "confirmPassword": "Confirm password",
+      "submit": "Create account",
+      "haveAccount": "Already have an account?",
+      "login": "Sign in",
+      "doneTitle": "Check your inbox",
+      "doneBody": "We sent a confirmation link to {{email}}. Open it to activate your account, then sign in.",
+      "backToLogin": "Back to sign in"
+    },
+    "verify": {
+      "title": "Email confirmation",
+      "success": "Your email is confirmed. You can now sign in.",
+      "missing": "This confirmation link is incomplete. Open the link from the email again.",
+      "login": "Sign in",
+      "register": "Create an account"
+    },
+    "callback": {
+      "title": "Signing you in",
+      "failed": "We couldn't sign you in.",
+      "backToLogin": "Back to sign in"
     }
   },
   "language": {
@@ -39,11 +70,39 @@
     "sessionExpired": "Your session has expired. Please log in again.",
     "required": "This field is required.",
     "notFound": "This page doesn't exist.",
-    "backHome": "Go back home"
+    "backHome": "Go back home",
+    "fields": {
+      "email": "Enter a valid email address.",
+      "passwordTooShort": "Use at least {{min}} characters.",
+      "passwordTooLong": "Use at most {{max}} characters.",
+      "passwordMismatch": "The passwords don't match."
+    },
+    "codes": {
+      "invalid_credentials": "Wrong email or password.",
+      "email_not_verified": "Confirm your email first: open the link we sent you.",
+      "invalid_token": "This link is invalid or has expired.",
+      "invalid_code": "This sign-in has expired. Please try again.",
+      "invalid_refresh_token": "Your session has expired. Please sign in again.",
+      "validation_failed": "Some fields are not valid.",
+      "rate_limited": "Too many attempts. Wait a minute and try again.",
+      "not_connected": "This isn't available yet: the server's sign-in is not ready.",
+      "network": "Can't reach the server. Check your connection.",
+      "unknown": "Something went wrong. Please try again.",
+      "access_denied": "Sign-in was cancelled.",
+      "flow_expired": "The sign-in took too long. Please try again.",
+      "invalid_id_token": "We couldn't verify your identity with this provider.",
+      "identity_in_use": "This account is already linked to another Hooked user."
+    }
   },
   "common": {
     "close": "Close",
     "dismiss": "Dismiss notification",
     "notifications": "Notifications"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
   }
 }

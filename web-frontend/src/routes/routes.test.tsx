@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '../test/renderApp';
@@ -8,14 +8,17 @@ describe('protected routes', () => {
     const { router } = renderApp('/services');
 
     expect(
-      await screen.findByRole('heading', { name: 'Log in' }),
+      await screen.findByRole('heading', { name: 'Sign in' }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
     expect(router.state.location.search).toEqual({ redirect: '/services' });
 
-    await userEvent.type(screen.getByLabelText(/Username/), 'eva');
-    await userEvent.type(screen.getByLabelText(/Password/), 'secret');
-    await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+    await userEvent.type(screen.getByLabelText(/Email/), 'ada@example.com');
+    await userEvent.type(
+      screen.getByLabelText(/Password/),
+      'correct horse battery',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(
       await screen.findByRole('heading', { name: 'Services' }),
@@ -26,7 +29,7 @@ describe('protected routes', () => {
   it('does not log in with empty fields', async () => {
     const { auth } = renderApp('/login');
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Log in' }),
+      await screen.findByRole('button', { name: 'Sign in' }),
     );
     expect(auth.isAuthenticated()).toBe(false);
     expect(screen.getAllByText('This field is required.')).toHaveLength(2);
@@ -49,7 +52,7 @@ describe('protected routes', () => {
 });
 
 describe('app shell', () => {
-  it('has a header with the main navigation', async () => {
+  it('has the main navigation in the sidebar', async () => {
     renderApp('/workflows', { loggedIn: true });
     const nav = await screen.findByRole('navigation', {
       name: 'Main navigation',
@@ -92,6 +95,40 @@ describe('language switcher', () => {
       await screen.findByRole('heading', { name: 'Mes workflows' }),
     ).toBeInTheDocument();
     expect(document.documentElement.lang).toBe('fr');
-    expect(localStorage.getItem('area.language')).toBe('fr');
+    expect(localStorage.getItem('hooked.language')).toBe('fr');
+  });
+});
+
+describe('theme switcher', () => {
+  it('switches to dark mode and remembers it', async () => {
+    renderApp('/workflows', { loggedIn: true });
+    await userEvent.click(await screen.findByRole('button', { name: /Theme/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Dark' }));
+
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(localStorage.getItem('hooked.theme')).toBe('dark');
+  });
+});
+
+describe('mobile menu', () => {
+  it('opens the navigation in a drawer and closes it after navigating', async () => {
+    const { router } = renderApp('/workflows', { loggedIn: true });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Open menu' }),
+    );
+
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Main navigation',
+    });
+    await userEvent.click(
+      within(drawer).getByRole('link', { name: 'Services' }),
+    );
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/services'),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
   });
 });

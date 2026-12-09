@@ -16,7 +16,6 @@ function clientReturning(fetchImpl: () => Promise<Response>) {
   return { client, handlers };
 }
 
-// Any path works: the middleware does not look at it.
 const request = (client: ReturnType<typeof clientReturning>['client']) =>
   (client as unknown as { GET: (path: string) => Promise<unknown> }).GET(
     '/anything',
