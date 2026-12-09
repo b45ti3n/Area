@@ -26,14 +26,14 @@ void i18n
     resources,
     fallbackLng: 'en',
     supportedLngs: SUPPORTED_LANGUAGES,
-    nonExplicitSupportedLngs: true, // "fr-FR" from the browser maps to "fr"
+    nonExplicitSupportedLngs: true,
     load: 'languageOnly',
     detection: {
       order: ['localStorage', 'navigator'],
       lookupLocalStorage: 'hooked.language',
       caches: ['localStorage'],
     },
-    interpolation: { escapeValue: false }, // React already escapes
+    interpolation: { escapeValue: false },
   });
 
 export default i18n;

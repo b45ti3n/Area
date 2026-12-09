@@ -4,6 +4,8 @@ import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
+const apiProxyTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:3000';
+
 export default defineConfig({
   plugins: [
     // Generates src/routeTree.gen.ts from src/routes/. Must come before react().
@@ -13,9 +15,11 @@ export default defineConfig({
   ],
   server: {
     port: 8081,
+    proxy: { '/api': apiProxyTarget },
   },
   preview: {
     port: 8081,
+    proxy: { '/api': apiProxyTarget },
   },
   test: {
     environment: 'jsdom',

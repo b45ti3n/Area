@@ -49,7 +49,7 @@ A path, parameter or body the server does not declare is a type error. When the 
 API changes, regenerate and commit the result:
 
 ```sh
-pnpm api:generate                                    # from http://localhost:8080/api-json
+pnpm api:generate                                    # from http://localhost:3000/api/docs-json
 OPENAPI_URL=./openapi.json pnpm api:generate         # or from another URL or a file
 ```
 
@@ -90,10 +90,11 @@ Sign-in follows the contract in [`docs/api.md`](../docs/api.md) (sections 3 and 
   replays the request (`src/api/authMiddleware.ts`).
 - Error `code`s from the server are shown as translated messages (`errors.codes.*`).
 
-**Temporary:** the server has no auth routes yet, so `src/auth/standInService.ts`
-stands in: any email and password sign you in, and register, email confirmation and
-"Sign in with…" answer `not_connected`. To connect the server, write an HTTP
-`AuthService` and use it in `src/auth/index.ts`; no page changes.
+`src/auth/httpService.ts` implements `AuthService` over the server's `/auth` routes.
+A route the server does not have yet answers 404, which the app treats as
+`not_connected`: the page says the feature is not available yet. Today the server has
+register, verify email and login, but not refresh, logout or the "Sign in with…"
+routes, so **a reload signs you out** until `/auth/refresh` exists.
 
 ### Components
 
@@ -138,11 +139,23 @@ in `localStorage` when the user picks one in the switcher.
 
 ## Configuration
 
-| Variable            | Default                 | Meaning                                               |
-| ------------------- | ----------------------- | ----------------------------------------------------- |
-| `VITE_API_BASE_URL` | `http://localhost:8080` | URL the browser uses to reach the application server. |
+| Variable            | Default   | Meaning                                                     |
+| ------------------- | --------- | ----------------------------------------------------------- |
+| `VITE_API_BASE_URL` | `/api/v1` | API base URL. A path is resolved against the page's origin. |
 
 Read it through `config.apiBaseUrl` (`src/config.ts`), never through `import.meta.env` directly.
+
+The API is served from the **same origin** as the web client (docs/api.md, "Base URL"):
+no CORS, and the refresh cookie can be `SameSite=Strict`. In development, `pnpm dev`
+and `pnpm preview` forward `/api` to the server:
+
+| Variable           | Default                 | Meaning                                        |
+| ------------------ | ----------------------- | ---------------------------------------------- |
+| `API_PROXY_TARGET` | `http://localhost:3000` | Where the dev server forwards `/api` requests. |
+
+To try sign-in locally, start Postgres and Mailpit (`docker compose up -d postgres
+mailpit` from the root), run the server (see `server/README.md`), then `pnpm dev`. The
+confirmation emails land in Mailpit, at http://localhost:8025.
 
 Vite inlines `VITE_*` variables **at build time**, so they end up in the public bundle:
 never put a secret in them. Changing one needs a dev server restart or an image rebuild.
@@ -159,6 +172,9 @@ docker compose up --build web        # http://localhost:8081
 | ------------------- | ----------------------- | ----------------------------------------- |
 | `VITE_API_BASE_URL` | `http://localhost:8080` | Passed as a build argument to the image.  |
 | `WEB_PORT`          | `8081`                  | Host port mapped to the container's 8081. |
+
+The image does not forward `/api` to the server yet, so sign-in only works with
+`pnpm dev` or `pnpm preview` for now.
 
 The image is multi-stage: Node 24 builds the bundle, then an unprivileged nginx
 (`nginx.conf`) serves it. Unknown paths fall back to `index.html` for client-side
