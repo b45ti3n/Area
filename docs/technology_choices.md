@@ -58,9 +58,11 @@ Spike reports: [PostgreSQL](../poc/database/postgreSQL/SPIKE_REPORT.md), [MongoD
 
 ### Decision
 
-**PostgreSQL**, because it is the only candidate that gives every guarantee AREA needs at the database level, without opt-in settings and without an extra service for the job queue. AREA data (users, services, workflows, events, jobs) is relational, so MongoDB's document model brings little. SQLite stays an option for quick local experiments, not for the main store.
+**PostgreSQL**, accessed from NestJS with **Drizzle ORM** (typed queries, schema written in TypeScript) and **drizzle-kit** for versioned SQL migrations. PostgreSQL, because it is the only candidate that gives every guarantee AREA needs at the database level, without opt-in settings and without an extra service for the job queue. AREA data (users, services, workflows, events, jobs) is relational, so MongoDB's document model brings little. SQLite stays an option for quick local experiments, not for the main store.
 
 ## 4. Back-end: Node.js + NestJS
+
+The full comparison, the resulting stack and the risks are in [backend_technology_selection.md](backend_technology_selection.md). The decision is recorded in [ADR 0001](adr/0001-backend-nestjs-typescript.md).
 
 ### Options and evidence
 

@@ -46,16 +46,68 @@ Users can create and confirm an account, authenticate with a username and passwo
 
 Each choice is documented with the options compared, the criteria (including security) and the evidence behind the decision.
 
-| Area | Choice | Document |
+| Area | Choice | Evidence |
 |---|---|---|
-| Back-end | NodeJS | poc/backend/nodejs/spike_report.md |
-| Front-end (web) | React | poc/frontend-web/spike_report.md |
-| Front-end (mobile) | TODO | TODO |
-| Persistence | PostgreSQL | poc/database/postgreSQL/SPIKE_REPORT.md |
+| Back-end | Node.js + NestJS (TypeScript) | [`poc/backend/`](poc/backend/) |
+| Front-end (web) | React (Vite + TypeScript) | [`poc/frontend-web/`](poc/frontend-web/) |
+| Front-end (mobile) | Kotlin (native Android) | [`poc/mobile-client/`](poc/mobile-client/) |
+| Persistence | PostgreSQL, with Drizzle ORM and drizzle-kit migrations | [`poc/database/`](poc/database/) |
+
+The comparison, the security criteria and the final decision are in [docs/technology_choices.md](docs/technology_choices.md).
 
 ## Getting started
 
-TODO: prerequisites, the Docker Compose command that builds and runs the whole product, the resulting endpoints (server, web client) and where to find the installable Android application.
+TODO: the Docker Compose command that builds and runs the whole product, the resulting endpoints (server, web client) and where to find the installable Android application.
+
+### Prerequisites
+
+- Docker with Docker Compose
+- Node.js 24 or later (see `.nvmrc`)
+- pnpm
+
+### Database
+
+PostgreSQL runs in Docker. The schema is created by migrations, so an empty database becomes the full schema with one command.
+
+1. Create the two environment files from their examples, then set the same password in both:
+
+   ```bash
+   cp .env.example .env                # read by Docker Compose: POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB, DB_PORT
+   cp server/.env.example server/.env  # read by drizzle-kit and the server: DATABASE_URL
+   ```
+
+2. Start PostgreSQL and wait until it is `healthy`:
+
+   ```bash
+   docker compose up -d
+   docker compose ps
+   ```
+
+3. Apply the migrations:
+
+   ```bash
+   cd server
+   pnpm install
+   pnpm db:migrate
+   ```
+
+Check the result with `docker compose exec postgres psql -U area -d area -c '\dt'`: it lists the 14 tables described in [docs/data-model.md](docs/data-model.md).
+
+PostgreSQL reads `POSTGRES_PASSWORD` only the first time it starts, when the volume is empty. If you change the password later, reset the database with `docker compose down -v` (this deletes all data), then run steps 2 and 3 again.
+
+Changing the schema is explained in [docs/data-model.md](docs/data-model.md#changing-the-schema).
+
+### Emails in development
+
+Docker Compose also starts [Mailpit](https://mailpit.axllent.org), which catches every email the server sends (`SMTP_URL=smtp://localhost:1025` in `server/.env`). Read them at http://localhost:8025, for example to follow the confirmation link after registering.
+
+### End-to-end tests
+
+The server's e2e tests (`pnpm test:e2e` in `server/`) run against a separate database, which they empty, named by `TEST_DATABASE_URL` in `server/.env`. Create it once; the tests apply the migrations themselves:
+
+```bash
+docker compose exec postgres createdb -U area area_test
+```
 
 ## Public API
 
@@ -70,17 +122,17 @@ TODO: the features selected from the catalogue, with the owner of each one and w
 | Document | Content | Status |
 |---|---|---|
 | [Project management](docs/project_management.md) | Method, tools, roles, sprints, conventions | Available |
-| Technology selection documents | Comparison and final choice for front-end, back-end and persistence | TODO |
-| Architecture decisions | Important decisions, alternatives considered, consequences and later revisions | TODO |
+| [Technology choices](docs/technology_choices.md) | Comparison and final choice for front-end, back-end and persistence | Available |
+| [Back-end technology selection](docs/backend_technology_selection.md) | Server needs, criteria, spike evidence, resulting stack, security, risks | Available |
+| [Architecture decisions](docs/adr/) | Important decisions, alternatives considered, consequences and later revisions | Available: [ADR 0001](docs/adr/0001-backend-nestjs-typescript.md) |
 | Workflow model and failure semantics | How workflows run and what happens when they fail | TODO |
-| Persistence model | Data structures and security design, including how external identities are linked to local users | TODO |
+| [Data model](docs/data-model.md) | Tables, relations, design and security choices, how external identities are linked to local users, how to change the schema | Available |
 | `HOWTOCONTRIBUTE.md` | How to add a Service, an Action, a REAction or a workflow node | TODO |
 | Accessibility audit report | Method, tools, screens, findings (WCAG AA) | TODO |
 
 ## Project management
 
-We work with Scrum in one-week sprints. Planning,Reims
-Aller simple versParis Gare de l’Est issues, pull requests and reviews all live on GitHub, in the GitHub Project "Area".
+We work with Scrum in one-week sprints. Planning, issues, pull requests and reviews all live on GitHub, in the GitHub Project "Area".
 
 | Topic | Rule |
 |---|---|
@@ -90,7 +142,7 @@ Aller simple versParis Gare de l’Est issues, pull requests and reviews all liv
 | Pull requests | Use the template, write `Closes #number`, one reviewer minimum |
 | Main branch | Protected, no direct push |
 
-The full description is in [docs/PROJECT_MANAGEMENT.md](docs/PROJECT_MANAGEMENT.md).
+The full description is in [docs/project_management.md](docs/project_management.md).
 
 ## Contributing
 
