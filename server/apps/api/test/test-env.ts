@@ -1,16 +1,21 @@
-import { existsSync } from 'node:fs';
+import { ROOT_ENV_FILE } from '@app/shared';
+import { config } from 'dotenv';
+import { expand } from 'dotenv-expand';
 
 /**
  * Points the app at the test database. Values already in the environment (CI) win over
- * server/.env. Refuses any database whose name doesn't end in `_test`, because the tests
+ * the root .env. Refuses any database whose name doesn't end in `_test`, because the tests
  * empty it.
  */
 export function loadTestEnv(): string {
-  if (existsSync('.env')) process.loadEnvFile('.env');
+  // ${VAR} expanded as the server does. A missing file is fine (CI).
+  expand(config({ path: ROOT_ENV_FILE, quiet: true }));
 
   const url = process.env.TEST_DATABASE_URL;
   if (!url) {
-    throw new Error('TEST_DATABASE_URL is missing: see server/.env.example');
+    throw new Error(
+      'TEST_DATABASE_URL is missing: see .env.example at the root',
+    );
   }
   if (!new URL(url).pathname.endsWith('_test')) {
     throw new Error(

@@ -12,7 +12,10 @@ export const AppMailModule = MailModule.forRootAsync({
     const smtpUrl = config.get('SMTP_URL', { infer: true });
     return {
       transport: smtpUrl
-        ? new SmtpTransport({ url: smtpUrl })
+        ? new SmtpTransport({
+            url: smtpUrl,
+            startTls: config.get('SMTP_STARTTLS', { infer: true }),
+          })
         : new LogMailTransport(),
       from: config.get('MAIL_FROM', { infer: true }),
     };

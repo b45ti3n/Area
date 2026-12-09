@@ -12,7 +12,7 @@ React + TypeScript single-page app, built with Vite and served by nginx in Docke
 ```sh
 corepack enable
 pnpm install
-cp .env.example .env.local   # optional, see "Configuration"
+cp ../.env.example ../.env   # if not done yet, see "Configuration"
 pnpm dev                     # http://localhost:8081
 ```
 
@@ -139,9 +139,14 @@ in `localStorage` when the user picks one in the switcher.
 
 ## Configuration
 
-| Variable            | Default   | Meaning                                                     |
-| ------------------- | --------- | ----------------------------------------------------------- |
-| `VITE_API_BASE_URL` | `/api/v1` | API base URL. A path is resolved against the page's origin. |
+The configuration is in the repository's root `.env` (from the root `.env.example`),
+shared with Docker Compose and the server. Vite reads it from there (`envDir` in
+`vite.config.ts`), so there is no `.env` in `web-frontend/`.
+
+| Variable            | Default                 | Meaning                                               |
+| ------------------- | ----------------------- | ----------------------------------------------------- |
+| `VITE_API_BASE_URL` | `http://localhost:8080` | URL the browser uses to reach the application server. |
+| `WEB_PORT`          | `8081`                  | Port of `pnpm dev` and `pnpm preview`.                |
 
 Read it through `config.apiBaseUrl` (`src/config.ts`), never through `import.meta.env` directly.
 
@@ -158,7 +163,9 @@ mailpit` from the root), run the server (see `server/README.md`), then `pnpm dev
 confirmation emails land in Mailpit, at http://localhost:8025.
 
 Vite inlines `VITE_*` variables **at build time**, so they end up in the public bundle:
-never put a secret in them. Changing one needs a dev server restart or an image rebuild.
+never put a secret in them. The other variables of the root `.env` (secrets included)
+never reach the bundle. Don't set `NODE_ENV` in that file: Vite would make development
+builds. Changing one needs a dev server restart or an image rebuild.
 
 ## Docker
 

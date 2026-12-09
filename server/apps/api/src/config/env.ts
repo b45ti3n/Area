@@ -1,11 +1,11 @@
+import { createEnvValidator, nodeEnvSchema, portSchema } from '@app/shared';
 import { z } from 'zod';
 
 const envSchema = z
   .object({
-    NODE_ENV: z
-      .enum(['development', 'test', 'production'])
-      .default('development'),
-    PORT: z.coerce.number().int().positive().default(3000),
+    NODE_ENV: nodeEnvSchema,
+    /** Port of the HTTP API. 8080 is the one the clients expect. */
+    API_PORT: portSchema(8080),
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     /** Signs the access tokens (HS256). */
     JWT_SECRET: z.string().min(32),
@@ -14,6 +14,12 @@ const envSchema = z
     MAIL_FROM: z.string().min(1),
     /** SMTP server. Without it, outside production, emails are written to the log. */
     SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
+    /**
+     * STARTTLS on `smtp://`: `required` refuses a server without it, `opportunistic`
+     * upgrades when offered (Mailpit in Docker has no TLS), `never` stays in plaintext.
+     * Unset: `required`, except `opportunistic` for localhost.
+     */
+    SMTP_STARTTLS: z.enum(['required', 'opportunistic', 'never']).optional(),
   })
   .refine(
     (env) => env.NODE_ENV !== 'production' || env.SMTP_URL !== undefined,
@@ -25,11 +31,4 @@ const envSchema = z
 
 export type Env = z.infer<typeof envSchema>;
 
-/** For `ConfigModule.forRoot({ validate })`: the app refuses to start with a wrong environment. */
-export function validateEnv(raw: Record<string, unknown>): Env {
-  const result = envSchema.safeParse(raw);
-  if (!result.success) {
-    throw new Error(`Invalid environment:\n${z.prettifyError(result.error)}`);
-  }
-  return result.data;
-}
+export const validateEnv = createEnvValidator(envSchema);
