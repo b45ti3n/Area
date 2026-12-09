@@ -1,4 +1,4 @@
-import { boolean, index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { users } from './auth.js';
 
 export const workflows = pgTable(
@@ -11,7 +11,10 @@ export const workflows = pgTable(
     name: text('name').notNull(),
     enabled: boolean('enabled').notNull().default(false),
     definition: jsonb('definition').notNull(),
+    /** Increased by every `PUT`, so a client can't overwrite a save it hasn't seen. */
+    version: integer('version').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('workflows_user_idx').on(t.userId)],
 );

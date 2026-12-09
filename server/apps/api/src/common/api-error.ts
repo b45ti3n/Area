@@ -1,6 +1,10 @@
-/** One problem of a `422 validation_failed`, pointing to the field with a JSON Pointer. */
+/**
+ * One problem of a `422 validation_failed` or `workflow_invalid`, pointing to the field with
+ * a JSON Pointer. `nodeId` names the workflow node the problem is in, when there is one.
+ */
 export interface FieldError {
   path: string;
+  nodeId?: string;
   code: string;
   params?: Record<string, unknown>;
 }
@@ -14,7 +18,12 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     readonly title: string,
-    readonly extra: { detail?: string; errors?: FieldError[] } = {},
+    /** Added to the body as is: `detail`, `errors`, or members specific to the `code`. */
+    readonly extra: {
+      detail?: string;
+      errors?: FieldError[];
+      [member: string]: unknown;
+    } = {},
   ) {
     super(`${code}: ${title}`);
     this.name = 'ApiError';
@@ -26,5 +35,9 @@ export class ApiError extends Error {
       'unauthenticated',
       'Missing, invalid or expired access token',
     );
+  }
+
+  static notFound(): ApiError {
+    return new ApiError(404, 'not_found', 'Not found');
   }
 }

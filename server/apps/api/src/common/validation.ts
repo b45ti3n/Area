@@ -82,7 +82,8 @@ function valueAt(input: unknown, keys: PropertyKey[]): unknown {
   return value;
 }
 
-function toPointer(keys: PropertyKey[]): string {
+/** A JSON Pointer (RFC 6901) to the value at `keys`. */
+export function toPointer(keys: readonly PropertyKey[]): string {
   return keys
     .map((key) => '/' + String(key).replaceAll('~', '~0').replaceAll('/', '~1'))
     .join('');
