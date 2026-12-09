@@ -1,0 +1,49 @@
+{
+  "app": {
+    "name": "AREA",
+    "tagline": "Connectez vos services et automatisez vos workflows."
+  },
+  "nav": {
+    "label": "Navigation principale",
+    "workflows": "Workflows",
+    "services": "Services"
+  },
+  "auth": {
+    "logout": "Se déconnecter",
+    "login": {
+      "title": "Connexion",
+      "username": "Nom d'utilisateur",
+      "password": "Mot de passe",
+      "submit": "Se connecter",
+      "placeholderNotice": "Connexion provisoire : n'importe quel nom d'utilisateur et mot de passe fonctionnent tant que l'authentification du serveur n'est pas prête."
+    }
+  },
+  "language": {
+    "label": "Langue",
+    "en": "English",
+    "fr": "Français"
+  },
+  "pages": {
+    "workflows": {
+      "title": "Mes workflows",
+      "empty": "Vous n'avez pas encore de workflow."
+    },
+    "services": {
+      "title": "Services",
+      "empty": "Le catalogue des services s'affichera ici."
+    }
+  },
+  "errors": {
+    "generic": "Une erreur est survenue. Veuillez réessayer.",
+    "network": "Impossible de joindre le serveur. Vérifiez votre connexion.",
+    "sessionExpired": "Votre session a expiré. Veuillez vous reconnecter.",
+    "required": "Ce champ est obligatoire.",
+    "notFound": "Cette page n'existe pas.",
+    "backHome": "Retour à l'accueil"
+  },
+  "common": {
+    "close": "Fermer",
+    "dismiss": "Fermer la notification",
+    "notifications": "Notifications"
+  }
+}
