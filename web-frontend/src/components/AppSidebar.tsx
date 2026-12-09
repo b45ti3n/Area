@@ -22,9 +22,9 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { auth } = useRouteContext({ from: '__root__' });
   const navigate = useNavigate();
 
-  const logout = () => {
+  const logout = async () => {
     onNavigate?.();
-    auth.logout();
+    await auth.logout();
     void navigate({ to: '/login' });
   };
 

@@ -4,11 +4,11 @@ import {
   Outlet,
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import type { AuthState } from '../auth';
+import type { Session } from '../auth';
 import { ToastRegion } from '../components/ui/Toast';
 
 export interface RouterContext {
-  auth: AuthState;
+  auth: Session;
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({

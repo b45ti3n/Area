@@ -4,13 +4,35 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
-import { createAuth } from '../auth';
+import { vi } from 'vitest';
+import { AuthError, type AuthService } from '../auth/service';
+import { createSession } from '../auth/session';
 import { routeTree } from '../routeTree.gen';
+import { createFakeAuthService } from './fakeAuthService';
 
-/** Renders the whole app at `path`, with its own router and session. */
-export function renderApp(path: string, { loggedIn = false } = {}) {
-  const auth = createAuth(sessionStorage);
-  if (loggedIn) void auth.login('test-user', 'secret');
+/**
+ * Renders the whole app at `path`, with its own router and session.
+ * `loggedIn` decides whether the refresh cookie "exists"; `service` replaces
+ * any AuthService method.
+ */
+export function renderApp(
+  path: string,
+  {
+    loggedIn = false,
+    service = {},
+  }: { loggedIn?: boolean; service?: Partial<AuthService> } = {},
+) {
+  const fake = createFakeAuthService(
+    loggedIn
+      ? {}
+      : {
+          refresh: vi.fn<AuthService['refresh']>(() =>
+            Promise.reject(new AuthError('invalid_refresh_token')),
+          ),
+        },
+  );
+  Object.assign(fake, service);
+  const auth = createSession(fake);
 
   const router = createRouter({
     routeTree,
@@ -18,5 +40,10 @@ export function renderApp(path: string, { loggedIn = false } = {}) {
     history: createMemoryHistory({ initialEntries: [path] }),
   });
 
-  return { auth, router, ...render(<RouterProvider router={router} />) };
+  return {
+    auth,
+    service: fake,
+    router,
+    ...render(<RouterProvider router={router} />),
+  };
 }
