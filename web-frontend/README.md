@@ -53,6 +53,11 @@ pnpm api:generate                                    # from http://localhost:808
 OPENAPI_URL=./openapi.json pnpm api:generate         # or from another URL or a file
 ```
 
+The server's OpenAPI description doesn't describe every route of
+[`docs/api.md`](../docs/api.md) yet. `src/api/pendingPaths.ts` types those routes (the
+catalogue and `/services`) by hand, and `createApiClient` combines both. When
+`api:generate` brings a route, remove it from `pendingPaths.ts`.
+
 Never edit `schema.d.ts` by hand. `.pnpmfile.cjs` gives openapi-typescript its own
 TypeScript 5, because it needs the TypeScript compiler API that TypeScript 7 no longer
 ships; the app itself still type-checks with TypeScript 7.
@@ -121,13 +126,34 @@ import { toastQueue } from './components/ui/toastQueue';
 toastQueue.add({ title: 'Workflow saved', tone: 'success' }, { timeout: 5000 });
 ```
 
+### Services
+
+`/services` lists the catalogue (`GET /catalog`) with the user's state for each service
+(`GET /services`), following [`docs/api.md`](../docs/api.md) sections 6 and 7. No
+service is hard-coded: a new one in the server's catalogue shows up on its own.
+
+- OAuth 2.0 services: **Connect** opens the provider page
+  (`POST /services/{id}/connection/authorize`). The server sends the browser back to
+  `/services?service=…&status=connected` or `&error=<code>`, which the page shows as a
+  message. **Disconnect** asks for confirmation first; **Reconnect** appears when the
+  provider refused the tokens (`needs_reauth`).
+- Services without an account: **Add** and **Remove** (`/services/{id}/subscription`).
+  Removing a service that workflows use says how many block it.
+- Pages reach the API through `ServicesApi` (`src/services/api.ts`), passed in the
+  router context like the session, so tests swap it for a fake
+  (`src/test/fakeServicesApi.ts`).
+
+The server has `GET /catalog` but not the `/services` routes yet. Until it does, the
+page lists the catalogue, says the connections can't be shown yet, and hides the
+buttons.
+
 ### API errors
 
 `src/main.tsx` installs two middlewares on the API client. After the auth middleware
 has tried a refresh, a **401** logs the user out and sends them to `/login` (except on
-the sign-in pages, where the form shows the error); any other error status or a
-network failure shows an error toast. The caller still gets the response, so a form
-can show its own validation errors.
+the sign-in pages, where the form shows the error); a **5xx** or a network failure
+shows an error toast. Other 4xx answers are left to the page, which knows what they
+mean (`409 service_in_use`, a form's `422`). The caller always gets the response.
 
 ### Translations
 
