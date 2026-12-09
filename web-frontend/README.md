@@ -57,6 +57,57 @@ Never edit `schema.d.ts` by hand. `.pnpmfile.cjs` gives openapi-typescript its o
 TypeScript 5, because it needs the TypeScript compiler API that TypeScript 7 no longer
 ships; the app itself still type-checks with TypeScript 7.
 
+## App structure
+
+| Concern     | Library                                                               | Where                    |
+| ----------- | --------------------------------------------------------------------- | ------------------------ |
+| Routing     | [TanStack Router](https://tanstack.com/router) (file-based)           | `src/routes/`            |
+| Styling     | [Tailwind CSS](https://tailwindcss.com/) v4                           | `src/index.css` (tokens) |
+| Components  | [React Aria Components](https://react-spectrum.adobe.com/react-aria/) | `src/components/ui/`     |
+| Translation | [i18next](https://www.i18next.com/) + react-i18next (EN, FR)          | `src/i18n/`              |
+
+### Pages and protected routes
+
+Each file in `src/routes/` is a page; its path is its URL. `src/routeTree.gen.ts` is
+generated from them by the Vite plugin when `pnpm dev` or `pnpm build` runs: commit it,
+never edit it.
+
+Pages that need a session go in `src/routes/_authenticated/`. The `_authenticated`
+layout adds the header and sends logged-out visitors to `/login?redirect=…`.
+
+The session store (`src/auth.ts`) is **temporary**: until the server has its
+authentication routes (#44, #83), any username and password log you in.
+
+### Components
+
+Use the kit in `src/components/ui/` (`Button`, `TextField`, `Select`, `Modal`, toasts)
+rather than raw `<button>`/`<input>`: keyboard, focus and screen-reader support come from
+React Aria. Style with Tailwind classes and the tokens in `src/index.css`
+(`bg-primary`, `text-muted`, …), not raw colors. React Aria states are styled with
+`data-*` variants, for example `data-[pressed]:bg-primary-hover`.
+
+Show a toast from anywhere, including outside React:
+
+```ts
+import { toastQueue } from './components/ui/toastQueue';
+
+toastQueue.add({ title: 'Workflow saved', tone: 'success' }, { timeout: 5000 });
+```
+
+### API errors
+
+`src/main.tsx` installs a middleware on the API client: a **401** logs the user out
+and sends them to `/login` (except on `/login` itself), any other error status or a
+network failure shows an error toast. The caller still gets the response, so a form
+can show its own validation errors.
+
+### Translations
+
+Every text the user sees goes through `t('…')`. Add each new key to **both**
+`src/i18n/locales/en.json` and `fr.json`: keys are type-checked against `en.json`, so
+a typo in a key is a build error. The language is detected from the browser and saved
+in `localStorage` when the user picks one in the switcher.
+
 ## Configuration
 
 | Variable            | Default                 | Meaning                                               |
