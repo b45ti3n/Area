@@ -91,11 +91,23 @@ PostgreSQL runs in Docker. The schema is created by migrations, so an empty data
    pnpm db:migrate
    ```
 
-Check the result with `docker compose exec postgres psql -U area -d area -c '\dt'`: it lists the 13 tables described in [docs/data-model.md](docs/data-model.md).
+Check the result with `docker compose exec postgres psql -U area -d area -c '\dt'`: it lists the 14 tables described in [docs/data-model.md](docs/data-model.md).
 
 PostgreSQL reads `POSTGRES_PASSWORD` only the first time it starts, when the volume is empty. If you change the password later, reset the database with `docker compose down -v` (this deletes all data), then run steps 2 and 3 again.
 
 Changing the schema is explained in [docs/data-model.md](docs/data-model.md#changing-the-schema).
+
+### Emails in development
+
+Docker Compose also starts [Mailpit](https://mailpit.axllent.org), which catches every email the server sends (`SMTP_URL=smtp://localhost:1025` in `server/.env`). Read them at http://localhost:8025, for example to follow the confirmation link after registering.
+
+### End-to-end tests
+
+The server's e2e tests (`pnpm test:e2e` in `server/`) run against a separate database, which they empty, named by `TEST_DATABASE_URL` in `server/.env`. Create it once; the tests apply the migrations themselves:
+
+```bash
+docker compose exec postgres createdb -U area area_test
+```
 
 ## Public API
 

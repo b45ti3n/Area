@@ -4,7 +4,7 @@ import type {
   UserAccount,
   UserProfile,
   UsersRepository,
-} from '../../users/users.repository.js';
+} from '../../../users/users.repository.js';
 import type { EmailVerificationTokensRepository } from '../email-verification-tokens.repository.js';
 import type {
   NewRefreshToken,

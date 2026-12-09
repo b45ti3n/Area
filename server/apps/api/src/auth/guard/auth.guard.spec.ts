@@ -1,7 +1,7 @@
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { ApiError } from '../common/api-error.js';
+import { ApiError } from '../../common/api-error.js';
 import { AuthGuard } from './auth.guard.js';
 import type { AuthenticatedRequest } from './authenticated-request.js';
 import { Public } from './public.decorator.js';

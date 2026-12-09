@@ -5,8 +5,8 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import type { AuthenticatedUser } from '../auth/authenticated-request.js';
-import { CurrentUser } from '../auth/current-user.decorator.js';
+import type { AuthenticatedUser } from '../auth/guard/authenticated-request.js';
+import { CurrentUser } from '../auth/guard/current-user.decorator.js';
 import { ApiError } from '../common/api-error.js';
 import {
   type UserProfile,

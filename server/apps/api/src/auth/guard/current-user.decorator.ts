@@ -1,5 +1,5 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
-import { ApiError } from '../common/api-error.js';
+import { ApiError } from '../../common/api-error.js';
 import type {
   AuthenticatedRequest,
   AuthenticatedUser,

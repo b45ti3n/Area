@@ -22,7 +22,7 @@ import {
   verifyEmailSchema,
 } from './auth.schemas.js';
 import { AuthService } from './auth.service.js';
-import { Public } from './public.decorator.js';
+import { Public } from './guard/public.decorator.js';
 
 interface LoginResponse {
   accessToken: string;

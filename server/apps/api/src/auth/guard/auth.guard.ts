@@ -5,9 +5,11 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { ApiError } from '../common/api-error.js';
-import type { AccessTokenPayload } from './auth.service.js';
-import type { AuthenticatedRequest } from './authenticated-request.js';
+import { ApiError } from '../../common/api-error.js';
+import type {
+  AccessTokenPayload,
+  AuthenticatedRequest,
+} from './authenticated-request.js';
 import { IS_PUBLIC } from './public.decorator.js';
 
 /**

@@ -7,11 +7,11 @@ import { AccountExistsMail } from '../mail/account-exists.mail.js';
 import { VerifyEmailMail } from '../mail/verify-email.mail.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { AuthService } from './auth.service.js';
-import { EmailVerificationTokensRepository } from './email-verification-tokens.repository.js';
-import { PasswordHasher } from './password-hasher.js';
-import { RefreshTokensRepository } from './refresh-tokens.repository.js';
-import { FakeAuthStore } from './testing/fake-auth-store.js';
-import { hashToken } from './tokens.js';
+import { EmailVerificationTokensRepository } from './repositories/email-verification-tokens.repository.js';
+import { PasswordHasher } from './crypto/password-hasher.js';
+import { RefreshTokensRepository } from './repositories/refresh-tokens.repository.js';
+import { FakeAuthStore } from './repositories/testing/fake-auth-store.js';
+import { hashToken } from './crypto/tokens.js';
 
 const JWT_SECRET = 'test-secret-of-at-least-32-characters';
 const PASSWORD = 'correct horse battery';

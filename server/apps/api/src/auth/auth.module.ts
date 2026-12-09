@@ -6,11 +6,11 @@ import type { Env } from '../config/env.js';
 import { UsersModule } from '../users/users.module.js';
 import { ACCESS_TOKEN_TTL_SECONDS } from './auth.constants.js';
 import { AuthController } from './auth.controller.js';
-import { AuthGuard } from './auth.guard.js';
+import { AuthGuard } from './guard/auth.guard.js';
 import { AuthService } from './auth.service.js';
-import { EmailVerificationTokensRepository } from './email-verification-tokens.repository.js';
-import { PasswordHasher } from './password-hasher.js';
-import { RefreshTokensRepository } from './refresh-tokens.repository.js';
+import { EmailVerificationTokensRepository } from './repositories/email-verification-tokens.repository.js';
+import { PasswordHasher } from './crypto/password-hasher.js';
+import { RefreshTokensRepository } from './repositories/refresh-tokens.repository.js';
 
 @Module({
   imports: [
