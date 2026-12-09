@@ -1,10 +1,11 @@
 import { createRouter } from '@tanstack/react-router';
 import { auth } from './auth';
+import { services } from './services';
 import { routeTree } from './routeTree.gen';
 
 export const router = createRouter({
   routeTree,
-  context: { auth },
+  context: { auth, services },
   defaultPreload: 'intent',
   scrollRestoration: true,
 });
