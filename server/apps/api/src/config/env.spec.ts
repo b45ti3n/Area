@@ -11,7 +11,7 @@ describe('validateEnv', () => {
   it('accepts a development environment without SMTP, with defaults', () => {
     expect(validateEnv(valid)).toMatchObject({
       NODE_ENV: 'development',
-      PORT: 3000,
+      API_PORT: 8080,
       WEB_URL: 'http://localhost:8081',
     });
   });
@@ -33,5 +33,14 @@ describe('validateEnv', () => {
         SMTP_URL: 'smtps://u:p@smtp.example.com',
       }),
     ).toMatchObject({ NODE_ENV: 'production' });
+  });
+
+  it('accepts only the known STARTTLS modes', () => {
+    expect(
+      validateEnv({ ...valid, SMTP_STARTTLS: 'opportunistic' }),
+    ).toMatchObject({ SMTP_STARTTLS: 'opportunistic' });
+    expect(() => validateEnv({ ...valid, SMTP_STARTTLS: 'off' })).toThrow(
+      /SMTP_STARTTLS/,
+    );
   });
 });

@@ -131,7 +131,7 @@ Only the key columns are shown. The full definitions are in the Drizzle schema (
 
 ## Changing the schema
 
-The schema is written in TypeScript with Drizzle ORM, one file per story, in `server/libs/database/src/schema/` (`auth.ts`, `connections.ts`, `workflows.ts`, `runs.ts`). drizzle-kit turns it into SQL migrations in `server/drizzle/`. The configuration is in `server/drizzle.config.ts` and reads `DATABASE_URL` from `server/.env`.
+The schema is written in TypeScript with Drizzle ORM, one file per story, in `server/libs/database/src/schema/` (`auth.ts`, `connections.ts`, `workflows.ts`, `runs.ts`). drizzle-kit turns it into SQL migrations in `server/drizzle/`. The configuration is in `server/drizzle.config.ts` and reads `DATABASE_URL` from the root `.env`.
 
 Commands, from `server/`:
 

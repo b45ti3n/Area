@@ -3,6 +3,7 @@ import { CatalogModule } from './catalog/catalog.module.js';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { DatabaseModule } from '@app/database';
+import { ROOT_ENV_FILE } from '@app/shared';
 import { AuthModule } from './auth/auth.module.js';
 import { ProblemDetailsFilter } from './common/problem-details.filter.js';
 import { SchemaValidationPipe } from './common/validation.js';
@@ -13,7 +14,13 @@ import { WorkflowsModule } from './workflows/workflows.module.js';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: ROOT_ENV_FILE,
+      // ${VAR} in a value is replaced by VAR: DATABASE_URL is built from POSTGRES_*.
+      expandVariables: true,
+      validate: validateEnv,
+    }),
     DatabaseModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({

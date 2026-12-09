@@ -57,7 +57,24 @@ The comparison, the security criteria and the final decision are in [docs/techno
 
 ## Getting started
 
-TODO: the Docker Compose command that builds and runs the whole product, the resulting endpoints (server, web client) and where to find the installable Android application.
+Copy `.env.example` to `.env`, set `POSTGRES_PASSWORD` and `JWT_SECRET` (`openssl rand -base64 32`), then build and start everything:
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+The `migrate` service applies the database migrations and exits, then the `api` and `worker` services start. Once they are up:
+
+| Service | URL |
+|---|---|
+| Application server (API) | http://localhost:8080/api/v1 (OpenAPI UI at http://localhost:8080/api/docs) |
+| Web client | http://localhost:8081 |
+| Mailpit (emails sent by the server) | http://localhost:8025 |
+
+The ports come from `API_PORT`, `WEB_PORT` and `MAILPIT_UI_PORT` in `.env`. The worker isn't published on the host.
+
+TODO: where to find the installable Android application.
 
 ### Prerequisites
 
@@ -69,17 +86,16 @@ TODO: the Docker Compose command that builds and runs the whole product, the res
 
 PostgreSQL runs in Docker. The schema is created by migrations, so an empty database becomes the full schema with one command.
 
-1. Create the two environment files from their examples, then set the same password in both:
+1. Create the environment file from its example, if not done yet. It is the only one: Docker Compose and the server (run with pnpm from `server/`) both read it. `DATABASE_URL` and `TEST_DATABASE_URL` are built from `POSTGRES_*` and `DB_PORT` with `${VAR}` references, so a value is changed in one place.
 
    ```bash
-   cp .env.example .env                # read by Docker Compose: POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB, DB_PORT
-   cp server/.env.example server/.env  # read by drizzle-kit and the server: DATABASE_URL
+   cp .env.example .env
    ```
 
 2. Start PostgreSQL and wait until it is `healthy`:
 
    ```bash
-   docker compose up -d
+   docker compose up -d postgres mailpit
    docker compose ps
    ```
 
@@ -99,11 +115,11 @@ Changing the schema is explained in [docs/data-model.md](docs/data-model.md#chan
 
 ### Emails in development
 
-Docker Compose also starts [Mailpit](https://mailpit.axllent.org), which catches every email the server sends (`SMTP_URL=smtp://localhost:1025` in `server/.env`). Read them at http://localhost:8025, for example to follow the confirmation link after registering.
+Docker Compose also starts [Mailpit](https://mailpit.axllent.org), which catches every email the server sends (`SMTP_URL=smtp://localhost:1025` in `.env`). Read them at http://localhost:8025, for example to follow the confirmation link after registering.
 
 ### End-to-end tests
 
-The server's e2e tests (`pnpm test:e2e` in `server/`) run against a separate database, which they empty, named by `TEST_DATABASE_URL` in `server/.env`. Create it once; the tests apply the migrations themselves:
+The server's e2e tests (`pnpm test:e2e` in `server/`) run against a separate database, which they empty, named by `TEST_DATABASE_URL` in `.env`. Create it once; the tests apply the migrations themselves:
 
 ```bash
 docker compose exec postgres createdb -U area area_test
