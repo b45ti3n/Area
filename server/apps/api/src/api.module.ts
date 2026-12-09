@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CatalogModule } from './catalog/catalog.module.js';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { DatabaseModule } from '@app/database';
@@ -21,6 +22,7 @@ import { MeModule } from './me/me.module.js';
     AppMailModule,
     AuthModule,
     MeModule,
+    CatalogModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: SchemaValidationPipe },
