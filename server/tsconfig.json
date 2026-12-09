@@ -23,6 +23,12 @@
       "node"
     ],
     "paths": {
+      "@app/connectors": [
+        "./libs/connectors/src/index.ts"
+      ],
+      "@app/connectors/*": [
+        "./libs/connectors/src/*"
+      ],
       "@app/database": [
         "./libs/database/src/index.ts"
       ],

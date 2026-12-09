@@ -19,6 +19,15 @@
         "tsConfigPath": "apps/api/tsconfig.app.json"
       }
     },
+    "connectors": {
+      "type": "library",
+      "root": "libs/connectors",
+      "entryFile": "index",
+      "sourceRoot": "libs/connectors/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/connectors/tsconfig.lib.json"
+      }
+    },
     "database": {
       "type": "library",
       "root": "libs/database",
