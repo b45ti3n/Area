@@ -4,7 +4,7 @@ import {
   StandardSchemaValidationPipe,
   type StandardSchemaValidationPipeOptions,
 } from '@nestjs/common';
-import { ApiError, type FieldError } from '../exceptions/api-error.js';
+import { ApiError, type FieldError } from '../errors/api-error.js';
 
 type Issue = Parameters<
   NonNullable<StandardSchemaValidationPipeOptions['exceptionFactory']>

@@ -6,7 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { ApiError } from '../exceptions/api-error.js';
+import { ApiError } from '../errors/api-error.js';
 
 const CODE_BY_STATUS: Record<number, { code: string; title: string }> = {
   400: { code: 'bad_request', title: 'Request is not valid' },

@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import { ApiError } from '../../../common/exceptions/api-error.js';
+import { ApiError } from '../../../common/errors/api-error.js';
 import type { AuthenticatedRequest } from '../../../common/interfaces/authenticated-request.interface.js';
 import type { AccessTokenPayload } from '../../../common/interfaces/jwt-payload.interface.js';
 import { IS_PUBLIC } from '../../../common/decorators/public.decorator.js';

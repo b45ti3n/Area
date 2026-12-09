@@ -1,6 +1,6 @@
 import { Ajv, type ErrorObject, type Format, type ValidateFunction } from 'ajv';
 import { fullFormats } from 'ajv-formats/dist/formats.js';
-import type { FieldError } from '../../common/exceptions/api-error.js';
+import type { FieldError } from '../../common/errors/api-error.js';
 import {
   toFieldErrors,
   toPointer,

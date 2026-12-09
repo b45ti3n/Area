@@ -9,7 +9,7 @@ import { AuthController } from './auth.controller.js';
 import { AuthGuard } from './guards/auth.guard.js';
 import { AuthService } from './auth.service.js';
 import { EmailVerificationTokensRepository } from './repositories/email-verification-tokens.repository.js';
-import { PasswordHasher } from './crypto/password-hasher.js';
+import { PasswordHasher } from '../../common/cipher/password-hasher.js';
 import { RefreshTokensRepository } from './repositories/refresh-tokens.repository.js';
 
 @Module({

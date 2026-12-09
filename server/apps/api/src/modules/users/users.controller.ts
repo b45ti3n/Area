@@ -7,7 +7,7 @@ import {
 } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '../../common/interfaces/authenticated-request.interface.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { ApiError } from '../../common/exceptions/api-error.js';
+import { ApiError } from '../../common/errors/api-error.js';
 import { type UserProfile, UsersRepository } from './users.repository.js';
 
 @ApiTags('users')

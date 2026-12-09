@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Mailer } from '@nestjs/mail';
 import { randomUUID } from 'node:crypto';
-import { ApiError } from '../../common/exceptions/api-error.js';
+import { ApiError } from '../../common/errors/api-error.js';
 import type { Env } from '../../config/env.validation.js';
 import { AccountExistsMail } from '../mail/templates/account-exists.mail.js';
 import { VerifyEmailMail } from '../mail/templates/verify-email.mail.js';
@@ -16,9 +16,9 @@ import {
 import type { LoginInput } from './dto/login.dto.js';
 import type { RegisterInput } from './dto/register.dto.js';
 import { EmailVerificationTokensRepository } from './repositories/email-verification-tokens.repository.js';
-import { PasswordHasher } from './crypto/password-hasher.js';
+import { PasswordHasher } from '../../common/cipher/password-hasher.js';
 import { RefreshTokensRepository } from './repositories/refresh-tokens.repository.js';
-import { generateToken, hashToken } from './crypto/tokens.js';
+import { generateToken, hashToken } from '../../common/cipher/tokens.js';
 import type { AccessTokenPayload } from '../../common/interfaces/jwt-payload.interface.js';
 
 export interface SignedIn {
