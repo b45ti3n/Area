@@ -46,9 +46,13 @@
   --danger: #b3263e;
   --danger-hover: #921d31;
   --danger-contrast: #ffffff;
-  --success: #1e7a62;
+  --success: #196b56;
 
   --focus: #2483b3;
+
+  /* Sign-in pages: sea gradient from shallow to deep water. */
+  --sea-top: #6fb3ad;
+  --sea-bottom: #2b5a6c;
 }
 
 [data-theme='dark'] {
@@ -82,6 +86,9 @@
   --success: #7fdbb6;
 
   --focus: #82d7e1;
+
+  --sea-top: #2483b3;
+  --sea-bottom: #0b1c38;
 }
 
 /* On the teal/navy canvas the focus ring needs its own color to stay visible. */
@@ -114,6 +121,8 @@
   --color-danger-contrast: var(--danger-contrast);
   --color-success: var(--success);
   --color-focus: var(--focus);
+  --color-sea-top: var(--sea-top);
+  --color-sea-bottom: var(--sea-bottom);
 }
 
 @layer base {

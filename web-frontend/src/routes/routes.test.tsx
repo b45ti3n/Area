@@ -8,14 +8,17 @@ describe('protected routes', () => {
     const { router } = renderApp('/services');
 
     expect(
-      await screen.findByRole('heading', { name: 'Log in' }),
+      await screen.findByRole('heading', { name: 'Sign in' }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
     expect(router.state.location.search).toEqual({ redirect: '/services' });
 
-    await userEvent.type(screen.getByLabelText(/Username/), 'eva');
-    await userEvent.type(screen.getByLabelText(/Password/), 'secret');
-    await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+    await userEvent.type(screen.getByLabelText(/Email/), 'ada@example.com');
+    await userEvent.type(
+      screen.getByLabelText(/Password/),
+      'correct horse battery',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(
       await screen.findByRole('heading', { name: 'Services' }),
@@ -26,7 +29,7 @@ describe('protected routes', () => {
   it('does not log in with empty fields', async () => {
     const { auth } = renderApp('/login');
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Log in' }),
+      await screen.findByRole('button', { name: 'Sign in' }),
     );
     expect(auth.isAuthenticated()).toBe(false);
     expect(screen.getAllByText('This field is required.')).toHaveLength(2);
