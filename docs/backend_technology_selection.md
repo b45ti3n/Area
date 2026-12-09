@@ -17,14 +17,14 @@ This document explains how the application server stack was chosen: what the ser
 
 | Layer | Choice | Status |
 |---|---|---|
-| Runtime | Node.js 22 (version used in CI) | In place |
+| Runtime | Node.js 24 LTS (version used in CI) | In place |
 | Language | TypeScript, `strict` mode, ESM | In place |
 | Framework | NestJS 12, monorepo mode: `api` and `worker` apps, shared `libs/` | In place |
 | HTTP adapter | Express (`@nestjs/platform-express`) | In place, can be swapped (see [section 8](#8-the-resulting-stack)) |
 | API description | `@nestjs/swagger`, OpenAPI served at `/api` | In place |
 | Persistence | PostgreSQL 16 with Drizzle ORM and drizzle-kit migrations | In place |
 | Logging | pino through `nestjs-pino` | Dependency installed, not wired yet |
-| Configuration | `@nestjs/config` | Dependency installed, not wired yet |
+| Configuration | `@nestjs/config`, environment validated with Zod at startup | In place |
 | Background jobs | Queue in PostgreSQL (`FOR UPDATE SKIP LOCKED`, or pg-boss) | Planned |
 | Tests, lint, build | Vitest, oxlint (type-aware), Prettier, Nest CLI with rspack, pnpm | In place, run in CI |
 
@@ -137,17 +137,17 @@ Same language and good docs, but no structure (C7) and no worker model (C4). Nes
 
 | Concern | Choice | Why | Status |
 |---|---|---|---|
-| Runtime | Node.js 22 | Version pinned in CI (`.github/workflows/ci.yml`) | In place |
+| Runtime | Node.js 24 LTS | Same as the web client. Pinned in CI (`.github/workflows/ci.yml`), `.nvmrc` and `engines` | In place |
 | Language | TypeScript 6, `strict`, ESM | Nest 12 packages are ESM only | In place |
 | Framework | NestJS 12, monorepo mode | `apps/api`, `apps/worker`, `libs/database` (`libs/shared` declared) | In place |
 | HTTP adapter | Express | Default adapter. Nest also offers Fastify and `NodeAdapter` (faster); switching is a one-line change in `main.ts`, to do only if a measurement asks for it | In place |
 | API description | `@nestjs/swagger` at `/api`, bearer auth declared | N1, C2 | In place |
-| Request validation | Global validation pipe, `whitelist` + `forbidNonWhitelisted` | N4. Library to confirm in the spike: DTO classes with `class-validator`, or a Standard Schema library such as Zod (shareable with the web client) as long as the OpenAPI document stays generated | To decide |
+| Request validation | Zod schemas through `@Body({ schema })` and a global `StandardSchemaValidationPipe`; strict objects reject unknown fields; failures become `422 validation_failed` | N4. Chosen over `class-validator` DTOs: no classes or decorator metadata, the schemas can be shared with the web client, and `@nestjs/swagger` generates the OpenAPI request bodies from them | In place |
 | Database access | Drizzle ORM + `pg`, schema in `libs/database/src/schema/`, drizzle-kit migrations | Typed queries, schema in TypeScript, versioned SQL. See [data-model.md](data-model.md) | In place |
 | Background jobs | Queue in PostgreSQL (`FOR UPDATE SKIP LOCKED` or pg-boss), processed by `apps/worker` | No Redis or RabbitMQ for the MVP: one less service. Proven in the [PostgreSQL spike](../poc/database/postgreSQL/SPIKE_REPORT.md) | Planned |
 | Scheduling (polling hooks) | `@nestjs/schedule` in the worker, with a lock so one instance polls | N3 | Planned |
-| Authentication | `openid-client` for OIDC, Passport strategies, argon2 for passwords | N2 | Planned |
-| Configuration | `@nestjs/config`, from environment variables | Secrets never in the repository | Installed, not wired |
+| Authentication | Local accounts: argon2id passwords (`@node-rs/argon2`), JWT access tokens (`@nestjs/jwt`, HS256), one global guard with `@Public()` routes, emails through `@nestjs/mail`. OIDC: `openid-client` | N2 | Local accounts in place, OIDC planned |
+| Configuration | `@nestjs/config`, from environment variables, validated with Zod at startup | Secrets never in the repository; the API refuses to start with a missing or wrong variable | In place |
 | Logging | pino (`nestjs-pino`, `pino-http`) | Structured JSON logs; tokens redacted | Installed, not wired |
 | Tests | Vitest (unit beside the code, e2e in `test/`), Supertest | Nest 12 default; fast | In place |
 | Lint and format | oxlint `--type-aware`, Prettier | Fast type-aware linting | In place |
@@ -208,7 +208,7 @@ The API never calls a third-party service while answering a request that could w
 | 2 | Measure Docker image size and memory of the server | Listed as remaining in all three spike reports | TODO |
 | 3 | OAuth spike: GitHub login with `state` + PKCE, token stored encrypted in PostgreSQL | Turns the security arguments into evidence | TODO |
 | 4 | Queue spike in the worker: two worker instances never take the same job | Confirms C4 with the chosen queue (raw SQL or pg-boss) | TODO |
-| 5 | Align the server on Node.js 24 LTS (the web client already uses 24 in CI) | Node 22 leaves LTS support in April 2027 | TODO |
+| 5 | Align the server on Node.js 24 LTS (the web client already uses 24 in CI) | Node 22 leaves LTS support in April 2027 | Done |
 
 ## 12. When to revisit
 

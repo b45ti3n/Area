@@ -77,6 +77,19 @@ Validation errors (`422`) add an `errors` list, one entry per problem, with a JS
 }
 ```
 
+Codes in `errors[].code`:
+
+| `code` | `params` | When |
+|---|---|---|
+| `required` | | The field is missing |
+| `invalid_type` | | Wrong JSON type (a number instead of a string…) |
+| `invalid_format` | `format` (`email`…) | The string doesn't have the expected format |
+| `invalid_value` | `allowed`: the accepted values | Not one of the accepted values |
+| `too_short` | `min` | Fewer characters than `min` |
+| `too_long` | `max` | More characters than `max` |
+| `unknown_field` | | A field the route doesn't take |
+| `invalid` | | Any other problem |
+
 Codes used by every route:
 
 | Status | `code` | When |

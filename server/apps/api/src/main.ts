@@ -1,9 +1,14 @@
 import { NestFactory } from '@nestjs/core';
-import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { ConfigService } from '@nestjs/config';
 import { ApiModule } from './api.module.js';
+import { configureApp } from './app.setup.js';
+import type { Env } from './config/env.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(ApiModule);
+  configureApp(app);
+  app.enableShutdownHooks();
 
   const config = new DocumentBuilder()
     .setTitle('Area API')
@@ -13,8 +18,12 @@ async function bootstrap() {
     .build();
 
   const documentFactory = () => SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, documentFactory);
+  SwaggerModule.setup('api/docs', app, documentFactory, {
+    jsonDocumentUrl: 'api/docs-json',
+  });
 
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(
+    app.get(ConfigService<Env, true>).get('PORT', { infer: true }),
+  );
 }
 await bootstrap();
