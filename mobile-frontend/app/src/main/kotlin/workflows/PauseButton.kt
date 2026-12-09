@@ -1,6 +1,5 @@
 package com.area.workflows
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -8,14 +7,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+
 import com.area.theme.HookedTheme
 
 @Composable
@@ -32,28 +30,10 @@ fun PauseButton(isRunning: Boolean, onClick: () -> Unit, modifier: Modifier = Mo
             contentColor = iconColor,
         ),
     ) {
-        Canvas(
-            modifier = Modifier.size(size * 0.45f).semantics {
-                    contentDescription = if (isRunning) "Pause workflow" else "Start workflow"
-                }
-        ) {
-            val w = this.size.width
-            val h = this.size.height
-
-            if (isRunning) {
-                val barWidth = w * 0.32f
-                val corner = CornerRadius(barWidth * 0.25f)
-                drawRoundRect(iconColor, Offset(0f, 0f), Size(barWidth, h), corner)
-                drawRoundRect(iconColor, Offset(w - barWidth, 0f), Size(barWidth, h), corner)
-            } else {
-                val path = Path().apply {
-                    moveTo(w * 0.12f, 0f)
-                    lineTo(w, h / 2f)
-                    lineTo(w * 0.12f, h)
-                    close()
-                }
-                drawPath(path, iconColor)
-            }
-        }
+        Icon(
+            imageVector = if (isRunning) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+            contentDescription = if (isRunning) "Pause workflow" else "Start workflow",
+            modifier = Modifier.size(size * 0.6f),
+        )
     }
 }
