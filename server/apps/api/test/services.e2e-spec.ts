@@ -167,10 +167,15 @@ describe('Services (e2e)', () => {
       ]);
       expect(url.searchParams.get('access_type')).toBe('offline');
       const { rows } = await t.db.query(
-        'SELECT purpose, provider, user_id FROM oauth_flows',
+        'SELECT purpose, provider, service_id, user_id FROM oauth_flows',
       );
       expect(rows).toEqual([
-        { purpose: 'connect', provider: 'google', user_id: ada.id },
+        {
+          purpose: 'connect',
+          provider: 'google',
+          service_id: 'gmail',
+          user_id: ada.id,
+        },
       ]);
     });
 

@@ -71,6 +71,7 @@ erDiagram
   oauth_flows {
     text state_hash PK "SHA-256, hex"
     text purpose
+    text service_id "connect flows only"
     uuid user_id FK
     timestamptz expires_at
   }
@@ -127,6 +128,7 @@ Only the key columns are shown. The full definitions are in the Drizzle schema (
 - **`hook_events` prevents duplicates.** Inserting the same `(workflow_id, event_key)` twice fails, so an event never triggers twice.
 - **Only standard PostgreSQL types.** No extension and no custom type. Emails are stored as `text` and kept unique without regard to case by a unique index on `lower(email)`; the server also saves them in lower case. Hashes are stored as `text`: a SHA-256 written in lower-case hexadecimal (64 characters).
 - **An email is confirmed by a single-use token.** `email_verification_tokens` keeps the SHA-256 of the token sent by email, valid 24 hours. Using it sets `used_at` and `users.email_verified_at` in one statement, so it works once even under concurrent requests. A new token deletes the unused ones of the same user. Sign-in with a password requires `email_verified_at`.
+- **An OAuth flow is bound to what it was started for.** A `connect` flow keeps its `service_id` (a CHECK makes it required for `connect` and absent for `login`), and the callback refuses a flow started for another service, even at the same provider: one service's consent must never connect another.
 - **Tokens are never stored in clear text.** Third party tokens are encrypted (`*_enc`, with `key_id` to support key rotation). Session tokens and OAuth states are stored as hashes. No token appears in `runs`, `node_runs` or logs.
 
 ## Changing the schema

@@ -28,7 +28,7 @@ sequenceDiagram
 
     User->>Client: Connect Gmail
     Client->>API: POST /services/gmail/connection/authorize {client} (Bearer)
-    API->>DB: oauth_flows: hash(state), user, client, encrypted code_verifier, expires in 10 min
+    API->>DB: oauth_flows: hash(state), service, user, client, encrypted code_verifier, expires in 10 min
     API-->>Client: {authorizationUrl}
     Client->>Google: open authorizationUrl
     User->>Google: sign in and accept
@@ -44,7 +44,7 @@ sequenceDiagram
 2. **Consent** at Google. The URL asks for `access_type=offline` (to get a refresh token) and `prompt=consent` (so a new one comes on every consent).
 3. **Callback** (`GET`, public: the browser comes from Google without a Bearer token). The `state` finds the flow, and so the user.
    - The flow is deleted in the same query that reads it, so a `state` works once.
-   - The flow must have been started for this service's provider.
+   - The flow must have been started for this service (`oauth_flows.service_id`), at its provider. Another service of the same provider gets `flow_expired`: its consent doesn't cover this one.
    - The granted scopes must include the connector's scopes (`gmail.readonly` and `gmail.send` for Gmail): the user can untick them.
    - The redirect only goes to the services page of the client that started (`WEB_URL` or `area://`), never to a URL taken from the request.
 

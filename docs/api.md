@@ -592,7 +592,7 @@ Removes the subscription and, for an `oauth2` service, the connection (revoked a
 
 There is no Bearer token on this request: the user is the one stored in the `oauth_flows` row found by `state`. The query is never refused: a `code`, `state` or `error` that isn't one string (a repeated parameter) counts as absent, and other parameters the provider adds (`scope`, `authuser`…) are ignored.
 
-1. Find and delete the flow by the hash of `state`; check `purpose='connect'` and the service.
+1. Find and delete the flow by the hash of `state`; check `purpose='connect'`, and that `oauth_flows.service_id` is `{serviceId}`.
 2. Exchange `code` and `code_verifier` for tokens, server to server.
 3. Check that the granted scopes cover the required ones (the user may untick some at the provider).
 4. Fetch an account label (for Google, the account's email).

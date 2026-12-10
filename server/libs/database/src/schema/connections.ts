@@ -45,6 +45,8 @@ export const oauthFlows = pgTable(
     stateHash: text('state_hash').primaryKey(),
     purpose: text('purpose').notNull(),
     provider: text('provider').notNull(),
+    /** The service a `connect` flow connects; null for a sign-in. Its callback must match. */
+    serviceId: text('service_id'),
     userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
     client: text('client').notNull(),
     nonce: text('nonce'),
@@ -54,6 +56,7 @@ export const oauthFlows = pgTable(
   (t) => [
     check('oauth_flows_purpose_check', sql`${t.purpose} IN ('login', 'connect')`),
     check('oauth_flows_client_check', sql`${t.client} IN ('web', 'mobile')`),
+    check('oauth_flows_service_check', sql`(${t.purpose} = 'connect') = (${t.serviceId} IS NOT NULL)`),
     index('oauth_flows_expires_idx').on(t.expiresAt),
   ],
 );

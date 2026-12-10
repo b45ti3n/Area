@@ -130,6 +130,7 @@ export class ServicesService {
       stateHash: hashToken(state),
       purpose: 'connect',
       provider: provider.id,
+      serviceId,
       userId,
       client,
       codeVerifierEnc: encrypt(codeVerifier, this.encryptionKey),
@@ -183,12 +184,14 @@ export class ServicesService {
     query: CallbackQuery,
     flow: OAuthFlow | undefined,
   ): Promise<CallbackError | undefined> {
-    // 2. The flow must be for this service, at its provider, and still valid.
+    // 2. The flow must have been started for this service, at its provider, and still be
+    //    valid: a flow of another service must not connect this one with its consent.
     const service = this.oauthServiceOf(serviceId);
     if (
       !flow ||
       typeof service !== 'object' ||
       flow.purpose !== 'connect' ||
+      flow.serviceId !== serviceId ||
       flow.provider !== service.provider.id ||
       !flow.userId ||
       !flow.codeVerifierEnc ||

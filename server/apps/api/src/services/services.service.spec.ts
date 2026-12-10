@@ -126,6 +126,7 @@ describe('ServicesService', () => {
         stateHash: hashToken(state),
         purpose: 'connect',
         provider: 'google',
+        serviceId: 'gmail',
         userId: 'user-1',
         client: 'web',
       });
@@ -302,6 +303,20 @@ describe('ServicesService', () => {
         );
       }
       expect(google.exchangeCode).not.toHaveBeenCalled();
+    });
+
+    it('answers flow_expired for a flow of another service at the same provider', async () => {
+      // A second Google service (Drive…): its consent must not connect Gmail.
+      const state = await start();
+      stored[0].serviceId = 'google_drive';
+
+      await expect(
+        services.callback('gmail', { code: 'c', state }),
+      ).resolves.toBe(
+        'http://web.test/services?service=gmail&error=flow_expired',
+      );
+      expect(google.exchangeCode).not.toHaveBeenCalled();
+      expect(connections.save).not.toHaveBeenCalled();
     });
 
     it('answers flow_expired for a flow started at another provider', async () => {
