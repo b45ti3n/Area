@@ -9,6 +9,13 @@ const envSchema = z
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     /** Signs the access tokens (HS256). */
     JWT_SECRET: z.string().min(32),
+    /** Encrypts the third-party OAuth tokens at rest (AES-256-GCM): 32 bytes, written in base64. */
+    TOKEN_ENCRYPTION_KEY: z
+      .string()
+      .transform((value) => Buffer.from(value, 'base64'))
+      .refine((key) => key.length === 32, {
+        message: 'TOKEN_ENCRYPTION_KEY must be 32 bytes encoded in base64',
+      }),
     /** Origin of the web client, used in the links sent by email. */
     WEB_URL: z.url().transform((url) => url.replace(/\/+$/, '')),
     MAIL_FROM: z.string().min(1),
