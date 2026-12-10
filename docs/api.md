@@ -132,13 +132,13 @@ Routes under `/auth` that take an email or a password are limited per IP and per
 | GET | `/auth/oidc/{provider}/callback` | Public | ✓ | Provider redirect, for sign-in and linking |
 | POST | `/auth/oidc/exchange` | Public | ✓ | Swap the one-time code for tokens |
 | **Signed-in user** | | | | |
-| GET | `/me` | Bearer | ✓ | Profile |
-| PATCH | `/me` | Bearer | | Change the language |
-| PUT | `/me/password` | Bearer | | Set or change the password |
-| POST | `/me/identities/{provider}/authorize` | Bearer | | Link a sign-in provider to this account |
-| DELETE | `/me/identities/{identityId}` | Bearer | | Unlink a sign-in provider |
-| GET | `/me/export` | Bearer | | Download all personal data (SEC-GDPR) |
-| DELETE | `/me` | Bearer | | Delete the account (SEC-GDPR) |
+| GET | `/users/me` | Bearer | ✓ | Profile |
+| PATCH | `/users/me` | Bearer | | Change the language |
+| PUT | `/users/me/password` | Bearer | | Set or change the password |
+| POST | `/users/me/identities/{provider}/authorize` | Bearer | | Link a sign-in provider to this account |
+| DELETE | `/users/me/identities/{identityId}` | Bearer | | Unlink a sign-in provider |
+| GET | `/users/me/export` | Bearer | | Download all personal data (SEC-GDPR) |
+| DELETE | `/users/me` | Bearer | | Delete the account (SEC-GDPR) |
 | **Catalogue** | | | | |
 | GET | `/catalog` | Public | ✓ | Services, Actions, REActions and condition operators |
 | **Services of the user** | | | | |
@@ -343,7 +343,7 @@ Tokens never travel in the redirect URL: URLs are kept in browser history, in lo
 
 ## 5. Signed-in user
 
-### `GET /me`
+### `GET /users/me`
 
 ```json
 {
@@ -359,7 +359,7 @@ Tokens never travel in the redirect URL: URLs are kept in browser history, in lo
 }
 ```
 
-### `PATCH /me`
+### `PATCH /users/me`
 
 ```json
 { "locale": "en" }
@@ -367,7 +367,7 @@ Tokens never travel in the redirect URL: URLs are kept in browser history, in lo
 
 Returns the updated profile. `422` if the locale is not supported.
 
-### `PUT /me/password`
+### `PUT /users/me/password`
 
 ```json
 { "currentPassword": "…", "newPassword": "…" }
@@ -382,7 +382,7 @@ Returns the updated profile. `422` if the locale is not supported.
 | 401 | `invalid_credentials` | Wrong current password |
 | 422 | `validation_failed` | Password too short or too long, or `currentPassword` missing |
 
-### `POST /me/identities/{provider}/authorize`
+### `POST /users/me/identities/{provider}/authorize`
 
 ```json
 { "client": "web" }
@@ -392,7 +392,7 @@ Same as `/auth/oidc/{provider}/authorize`, with `purpose='link'` and the current
 
 `409 identity_already_linked` if the user already has an identity at this provider.
 
-### `DELETE /me/identities/{identityId}`
+### `DELETE /users/me/identities/{identityId}`
 
 | Status | `code` | When |
 |---|---|---|
@@ -400,11 +400,11 @@ Same as `/auth/oidc/{provider}/authorize`, with `purpose='link'` and the current
 | 404 | `not_found` | Not one of the user's identities |
 | 409 | `last_sign_in_method` | The user has no password and no other identity: they could not sign in any more |
 
-### `GET /me/export` (SEC-GDPR)
+### `GET /users/me/export` (SEC-GDPR)
 
 Returns a JSON file (`Content-Disposition: attachment; filename="area-export.json"`) with the profile, identities, subscriptions, connections (service, account label, status, dates; **never tokens**), workflows and runs. Limited to a few exports per hour.
 
-### `DELETE /me` (SEC-GDPR)
+### `DELETE /users/me` (SEC-GDPR)
 
 ```json
 { "currentPassword": "…" }
@@ -720,6 +720,9 @@ Decisions taken here:
 - **50 nodes is a safety limit, not a structural one.** The format itself has no maximum, so the four-reaction demo and longer chains are both valid.
 - **Templates only replace data.** `{{ … }}` holds a node id and a key path, nothing else: no expressions, no filters, no code. Anything else between braces is `invalid_template`.
 - **A template passes any `format`.** Its value is only known at run time, so `"to": "{{ trigger.from }}"` is valid where `params` expects an email. Its type and its reference are still checked: a template only fits where the schema expects a string.
+- **At run time, a template becomes text** (`@app/templating`, in `server/libs/templating/`). The engine replaces each `{{ node.key.path }}` in the node's `params` with the value found in the run: the trigger's payload under `trigger`, each earlier node's outputs under its id. The path goes into objects and arrays (`{{ trigger.attachments.0.name }}`). Strings stay as they are, numbers and booleans become their text (`42`, `true`), objects and arrays become JSON. Types are never kept, even when the template is the whole string. Keys and values without a template are kept as they are.
+- **A missing value fails the node.** A value is missing when its node has no outputs in the run, a key on the path is absent, or the value is `null`. An empty string `""` is a value. Rendering then fails, the node is `failed` and the run stops, as when a REAction fails. The error lists every missing value of the node, in the order they appear in `params`, with where each one is: `Missing values for {{ trigger.subject }} in name, {{ trigger.cc }} in embeds.0.title`. It never shows a value. Only a value's own keys are followed, so `{{ trigger.constructor }}` is missing, not code.
+- **Condition operands are not covered yet.** `is_empty` on `{{ trigger.subject }}` exists to test a missing value, so the operands of a `condition` node will not fail the same way. The rule is decided with the condition evaluator; `resolveReference` already returns the value with its type, or nothing, without failing.
 - **The shape comes first.** A definition that doesn't have the format above (a missing field, a wrong type, an unknown field outside `ui`, an unknown node `type`) also gives `workflow_invalid`, with the codes of `validation_failed` (`required`, `invalid_type`, `unknown_field`, `invalid_value`). The rules only run once the shape is right.
 - **A rule that depends on a broken one is skipped.** References (rule 13) are only followed through a valid graph (rules 1 to 9), and reachability (rule 9) needs exactly one trigger and unique ids. A trigger whose id isn't `trigger` gives `invalid_node_id` with `params.expected`.
 
@@ -938,7 +941,7 @@ The current [data model](data-model.md) does not cover everything above. To add,
 | `users.email_verified_at timestamptz` | Email confirmation |
 | Table `email_tokens(token_hash PK, user_id, purpose 'verify'\|'reset', expires_at, used_at)` | Email confirmation and password reset |
 | Table `login_codes(code_hash PK, user_id, client, expires_at)` | `/auth/oidc/exchange` |
-| `oauth_flows.purpose` accepts `'link'` | `/me/identities/{provider}/authorize` |
+| `oauth_flows.purpose` accepts `'link'` | `/users/me/identities/{provider}/authorize` |
 | `runs.test boolean` | `/workflows/{id}/test` |
 | `connections.status`: drop `'revoked'` (a disconnected service has no row) | Matches [section 7](#7-services-of-the-user) |
 
@@ -946,6 +949,5 @@ The current [data model](data-model.md) does not cover everything above. To add,
 
 ## 12. Open points
 
-- **How the engine handles a missing value at run time** (for example `{{ trigger.subject }}` when the email has no subject). This document only says that references are checked when saving; the run-time rule belongs in the workflow model documentation.
 - **Which providers offer sign-in.** Google only for now; adding one is configuration, `/auth/providers` lists it.
 - **Supported languages.** `en` and `fr` are assumed.

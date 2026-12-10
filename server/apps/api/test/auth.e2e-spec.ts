@@ -73,7 +73,7 @@ describe('Local accounts (e2e)', () => {
     });
 
     const me = await http()
-      .get('/api/v1/me')
+      .get('/api/v1/users/me')
       .set('Authorization', `Bearer ${signedIn.body.accessToken}`)
       .expect(200);
     expect(me.body).toEqual({
@@ -358,7 +358,7 @@ describe('Local accounts (e2e)', () => {
     const jwtWithSecret = new JwtService({ secret: process.env.JWT_SECRET });
 
     it('refuses a request without a token', async () => {
-      await http().get('/api/v1/me').expect(401).expect(unauthenticated);
+      await http().get('/api/v1/users/me').expect(401).expect(unauthenticated);
     });
 
     it('refuses a token that is not a valid JWT of this server', async () => {
@@ -366,12 +366,12 @@ describe('Local accounts (e2e)', () => {
         secret: 'another-secret-of-32-characters!!',
       }).sign({ sub: 'x' });
       await http()
-        .get('/api/v1/me')
+        .get('/api/v1/users/me')
         .set('Authorization', 'Bearer nonsense')
         .expect(401)
         .expect(unauthenticated);
       await http()
-        .get('/api/v1/me')
+        .get('/api/v1/users/me')
         .set('Authorization', `Bearer ${forged}`)
         .expect(401)
         .expect(unauthenticated);
@@ -386,7 +386,7 @@ describe('Local accounts (e2e)', () => {
       });
 
       await http()
-        .get('/api/v1/me')
+        .get('/api/v1/users/me')
         .set('Authorization', `Bearer ${expired}`)
         .expect(401)
         .expect(unauthenticated);
@@ -402,7 +402,7 @@ describe('Local accounts (e2e)', () => {
       await t.db.query('DELETE FROM users');
 
       await http()
-        .get('/api/v1/me')
+        .get('/api/v1/users/me')
         .set('Authorization', `Bearer ${signedIn.body.accessToken}`)
         .expect(401)
         .expect(unauthenticated);
