@@ -496,6 +496,56 @@ describe('Local accounts (e2e)', () => {
     });
   });
 
+  describe('rate limits', () => {
+    const rateLimited = {
+      status: 429,
+      code: 'rate_limited',
+      title: 'Too many requests',
+    };
+
+    it('refuses the 11th sign-in of an IP in a minute, and only on that route', async () => {
+      for (let i = 0; i < 10; i++) {
+        await login({
+          email: `user${i}@example.com`,
+          password: PASSWORD,
+          client: 'web',
+        }).expect(401);
+      }
+
+      const response = await login({
+        email: 'other@example.com',
+        password: PASSWORD,
+        client: 'web',
+      })
+        .expect(429)
+        .expect(rateLimited);
+
+      expect(response.type).toBe('application/problem+json');
+      const retryAfter = Number(response.get('Retry-After'));
+      expect(retryAfter).toBeGreaterThan(0);
+      expect(retryAfter).toBeLessThanOrEqual(60);
+      expect(response.get('X-RateLimit-Limit-ip')).toBeUndefined();
+      await register({ email: 'ada@example.com', password: PASSWORD }).expect(
+        202,
+      );
+    });
+
+    it('refuses the 4th registration of an email in an hour, whatever its case', async () => {
+      for (let i = 0; i < 3; i++) {
+        await register({ email: 'ada@example.com', password: PASSWORD }).expect(
+          202,
+        );
+      }
+
+      await register({ email: ' ADA@Example.com', password: PASSWORD })
+        .expect(429)
+        .expect(rateLimited);
+      await register({ email: 'bob@example.com', password: PASSWORD }).expect(
+        202,
+      );
+    });
+  });
+
   describe('authenticated routes', () => {
     const unauthenticated = {
       status: 401,

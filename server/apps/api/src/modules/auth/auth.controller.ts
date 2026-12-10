@@ -8,6 +8,7 @@ import {
   Res,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { hours } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { REFRESH_COOKIE, REFRESH_COOKIE_OPTIONS } from './auth.constants.js';
 import { type LoginInput, loginSchema } from './dto/login.dto.js';
@@ -22,6 +23,7 @@ import {
 } from './dto/verify-email.dto.js';
 import { AuthService, type SignedIn } from './auth.service.js';
 import { Public } from '../../common/decorators/public.decorator.js';
+import { RateLimited } from '../../common/decorators/rate-limited.decorator.js';
 
 interface LoginResponse {
   accessToken: string;
@@ -38,6 +40,8 @@ export class AuthController {
 
   @Post('register')
   @HttpCode(HttpStatus.ACCEPTED)
+  // Each request sends an email: few per address, so nobody's inbox gets flooded.
+  @RateLimited({ email: { limit: 3, ttl: hours(1) } })
   @ApiOperation({
     summary: 'Create an account and send the confirmation email',
     description:
@@ -68,6 +72,7 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  @RateLimited()
   @ApiOperation({
     summary: 'Sign in with email and password',
     description:

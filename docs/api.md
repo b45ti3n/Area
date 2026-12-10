@@ -109,7 +109,14 @@ Long lists use a cursor: `?limit=20&cursor=<opaque>`. The response is `{ "items"
 
 ### Rate limits
 
-Routes under `/auth` that take an email or a password are limited per IP and per email (for example 10 requests per minute). They return `429 rate_limited` with `Retry-After`.
+Routes under `/auth` that take an email or a password are limited per IP and per email, each route counted apart:
+
+| Route | Per IP | Per email |
+|---|---|---|
+| `POST /auth/register` | 10 a minute | 3 an hour (each request sends an email) |
+| `POST /auth/login` | 10 a minute | 10 every 15 minutes |
+
+The email is counted trimmed and in lower case, as it is stored. Past a limit, the route answers `429 rate_limited` with `Retry-After`, in seconds. The counters live in the API's memory: they restart with it, and each API instance has its own.
 
 ## 2. All routes
 
