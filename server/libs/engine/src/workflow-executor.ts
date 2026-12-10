@@ -17,6 +17,11 @@ export interface ReactionLookup {
 
 export interface ExecutionOptions {
   reactions: ReactionLookup;
+  /**
+   * A working access token of the workflow owner for the service, given to the reactions
+   * that ask for one. Without it, a reaction that needs a connection fails.
+   */
+  accessToken?: (serviceId: string) => Promise<string>;
   /** How long a reaction may take before its node fails. */
   timeoutMs?: number;
   now?: () => Date;
@@ -133,7 +138,17 @@ async function runReaction(
   try {
     input = renderParams(node.params, context);
     const handler = options.reactions.getReaction(node.service, node.reaction);
-    const output = await withTimeout(handler(input), timeoutMs);
+    const accessToken = () =>
+      options.accessToken
+        ? options.accessToken(node.service)
+        : Promise.reject(
+            new Error(`No credentials for the service ${node.service}`),
+          );
+    // The timeout covers getting the token too.
+    const output = await withTimeout(
+      handler(input, { accessToken }),
+      timeoutMs,
+    );
     return { status: 'succeeded', input, output };
   } catch (error) {
     return { status: 'failed', input, error: messageOf(error) };

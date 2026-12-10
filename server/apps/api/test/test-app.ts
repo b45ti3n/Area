@@ -10,8 +10,6 @@ import pg from 'pg';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
-import { CatalogService } from '../src/modules/catalog/catalog.service.js';
-import type { Catalog } from '../src/modules/catalog/catalog.types.js';
 
 export interface TestApp {
   app: INestApplication<App>;
@@ -25,21 +23,12 @@ export interface TestApp {
   sentMail(query: SentMailQuery): Promise<SentMail>;
 }
 
-/** `catalog` replaces the real catalogue, for services it doesn't have yet. */
-export async function createTestApp(
-  options: { catalog?: Catalog } = {},
-): Promise<TestApp> {
+export async function createTestApp(): Promise<TestApp> {
   const mailbox = new InMemoryMailTransport();
-  let builder = Test.createTestingModule({ imports: [AppModule] })
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(MailTransport)
-    .useValue(mailbox);
-  const { catalog } = options;
-  if (catalog) {
-    builder = builder
-      .overrideProvider(CatalogService)
-      .useValue({ getCatalog: () => catalog });
-  }
-  const moduleRef = await builder.compile();
+    .useValue(mailbox)
+    .compile();
 
   const app = moduleRef.createNestApplication<INestApplication<App>>({
     logger: ['error'],

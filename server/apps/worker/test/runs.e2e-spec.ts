@@ -250,6 +250,81 @@ describe('Runs (e2e)', () => {
     });
   });
 
+  describe('with a connected service', () => {
+    /** Every Monday at 8: email the team. */
+    const gmailWorkflow: WorkflowFixture = {
+      nodes: [
+        definition.nodes[0],
+        {
+          id: 'mail',
+          type: 'reaction',
+          service: 'gmail',
+          reaction: 'send_email',
+          params: {
+            to: 'team@example.com',
+            subject: 'Report of {{ trigger.date }}',
+            body: 'Good morning',
+          },
+        },
+      ],
+      edges: [{ from: 'trigger', to: 'mail' }],
+    };
+
+    it("sends the email with the access token of the workflow's owner", async () => {
+      fetchMock.mockImplementation(async () =>
+        Response.json({ id: 'm1', threadId: 't1' }),
+      );
+      const workflowId = await w.workflow(gmailWorkflow);
+      await w.connect(workflowId, 'gmail', 'owner-token');
+      const runId = await w.pendingRun(workflowId, FRIDAY);
+      await work();
+
+      expect((await runRow(runId)).status).toBe('succeeded');
+      expect((await nodeRows(runId))[1]).toMatchObject({
+        input: {
+          to: 'team@example.com',
+          subject: 'Report of 2026-12-11',
+          body: 'Good morning',
+        },
+        output: { messageId: 'm1', threadId: 't1' },
+      });
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe(
+        'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
+      );
+      expect(init.headers).toMatchObject({
+        Authorization: 'Bearer owner-token',
+      });
+    });
+
+    it('fails the node when the owner has not connected the service', async () => {
+      const runId = await w.pendingRun(await w.workflow(gmailWorkflow), FRIDAY);
+      await work();
+
+      expect(await runRow(runId)).toMatchObject({
+        status: 'failed',
+        error_node_id: 'mail',
+        error_message:
+          'The service gmail is not connected, or needs a new consent',
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('fails the node when the connection needs a new consent', async () => {
+      const workflowId = await w.workflow(gmailWorkflow);
+      await w.connect(workflowId, 'gmail', 'old-token', {
+        status: 'needs_reauth',
+      });
+      const runId = await w.pendingRun(workflowId, FRIDAY);
+      await work();
+
+      expect((await runRow(runId)).error_message).toBe(
+        'The service gmail is not connected, or needs a new consent',
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
   describe('claiming', () => {
     it('never gives the same run to two claims, and takes the oldest first', async () => {
       const workflowId = await w.workflow(definition);

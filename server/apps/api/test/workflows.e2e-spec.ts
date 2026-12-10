@@ -1,15 +1,15 @@
 import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
-import { FIXTURE_CATALOG } from './fixture-catalog.js';
 import { createTestApp, type TestApp } from './test-app.js';
 
-const definition = (params: object = {}) => ({
+/** Every few minutes, send an email: Gmail needs a connection, the timer doesn't. */
+const definition = (params: object = { minutes: 10 }) => ({
   nodes: [
     {
       id: 'trigger',
       type: 'trigger',
-      service: 'gmail',
-      action: 'new_email',
+      service: 'timer',
+      action: 'every_n_minutes',
       params,
       ui: { x: 0, y: 0 },
     },
@@ -19,8 +19,8 @@ const definition = (params: object = {}) => ({
       service: 'gmail',
       reaction: 'send_email',
       params: {
-        to: '{{ trigger.from }}',
-        subject: 'Re: {{ trigger.subject }}',
+        to: 'boss@example.com',
+        subject: 'Still alive at {{ trigger.firedAt }}',
         body: 'Got it',
       },
     },
@@ -34,8 +34,7 @@ describe('Workflows (e2e)', () => {
   const http = () => request(t.app.getHttpServer());
 
   beforeAll(async () => {
-    // Gmail needs a connection, so it shows what blockedBy and connection_required do.
-    t = await createTestApp({ catalog: FIXTURE_CATALOG });
+    t = await createTestApp();
   });
   beforeEach(async () => {
     await t.reset();
@@ -101,7 +100,7 @@ describe('Workflows (e2e)', () => {
     const response = await ada
       .post('/api/v1/workflows', {
         name: '  Answer the boss ',
-        definition: definition({ from: 'boss@example.com' }),
+        definition: definition({ minutes: 15 }),
       })
       .expect(201);
 
@@ -112,7 +111,7 @@ describe('Workflows (e2e)', () => {
       name: 'Answer the boss',
       enabled: false,
       version: 1,
-      definition: definition({ from: 'boss@example.com' }),
+      definition: definition({ minutes: 15 }),
       blockedBy: ['gmail'],
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
@@ -124,9 +123,9 @@ describe('Workflows (e2e)', () => {
     );
     expect(rows).toEqual([
       {
-        service_id: 'gmail',
-        action_id: 'new_email',
-        params: { from: 'boss@example.com' },
+        service_id: 'timer',
+        action_id: 'every_n_minutes',
+        params: { minutes: 15 },
       },
     ]);
 
@@ -137,8 +136,8 @@ describe('Workflows (e2e)', () => {
         id,
         name: 'Answer the boss',
         enabled: false,
-        trigger: { service: 'gmail', action: 'new_email' },
-        services: ['gmail'],
+        trigger: { service: 'timer', action: 'every_n_minutes' },
+        services: ['timer', 'gmail'],
         blockedBy: ['gmail'],
         lastRun: null,
         createdAt: response.body.createdAt,
@@ -170,7 +169,7 @@ describe('Workflows (e2e)', () => {
 
   it('refuses an invalid definition with one error per problem, and saves nothing', async () => {
     const ada = await signedIn();
-    const invalid = definition({ from: 'not an email' });
+    const invalid = definition({ minutes: 1 });
     invalid.nodes[1].params = {
       to: 'me@example.com',
       subject: '{{ node_9.x }}',
@@ -189,7 +188,7 @@ describe('Workflows (e2e)', () => {
       title: 'Workflow is not valid',
       errors: [
         expect.objectContaining({
-          path: '/nodes/0/params/from',
+          path: '/nodes/0/params/minutes',
           nodeId: 'trigger',
           code: 'invalid_params',
         }),
@@ -318,7 +317,7 @@ describe('Workflows (e2e)', () => {
         .put(`/api/v1/workflows/${id}`, {
           name: 'New filter',
           version: 2,
-          definition: definition({ subjectContains: 'urgent' }),
+          definition: definition({ minutes: 30 }),
         })
         .expect(200);
       expect(await hookStates()).toBe(0);
@@ -326,7 +325,7 @@ describe('Workflows (e2e)', () => {
         'SELECT params FROM workflow_triggers WHERE workflow_id = $1',
         [id],
       );
-      expect(rows).toEqual([{ params: { subjectContains: 'urgent' } }]);
+      expect(rows).toEqual([{ params: { minutes: 30 } }]);
     });
 
     it('refuses an invalid definition and keeps the stored one', async () => {

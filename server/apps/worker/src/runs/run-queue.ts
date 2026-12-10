@@ -67,13 +67,18 @@ export class RunQueue {
     );
   }
 
-  /** The workflow's definition as it is now, or `undefined` if it was deleted. */
-  async definitionOf(workflowId: string): Promise<unknown> {
+  /**
+   * The workflow's owner and its definition as it is now, or `undefined` if it was
+   * deleted. The definition is not checked here.
+   */
+  async workflowOf(
+    workflowId: string,
+  ): Promise<{ userId: string; definition: unknown } | undefined> {
     const [row] = await this.db
-      .select({ definition: workflows.definition })
+      .select({ userId: workflows.userId, definition: workflows.definition })
       .from(workflows)
       .where(eq(workflows.id, workflowId));
-    return row?.definition;
+    return row;
   }
 
   async recordNode(

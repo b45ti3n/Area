@@ -1,42 +1,48 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Env } from '../../config/env.validation.js';
+import type { OAuthEnv } from '../oauth.env.js';
+import {
+  type AuthorizationRequest,
+  type OAuthProvider,
+  OAuthProviderError,
+  type OAuthTokens,
+} from '../oauth-provider.js';
 import { GOOGLE_OAUTH } from './google.oauth.js';
-
-/** Tokens given by Google, with the absolute time the access token stops working. */
-export interface GoogleTokens {
-  accessToken: string;
-  /** Only given on the first consent, or with `prompt=consent`. */
-  refreshToken?: string;
-  expiresAt: Date;
-  scopes: string[];
-}
-
-/** Google refused or failed. `code` is Google's error code, like `invalid_grant`. */
-export class GoogleOAuthError extends Error {
-  constructor(readonly code: string) {
-    super(`Google answered: ${code}`);
-    this.name = 'GoogleOAuthError';
-  }
-}
 
 /** Server-to-server calls to Google's OAuth2 endpoints. Touches no database. */
 @Injectable()
-export class GoogleOAuthClient {
+export class GoogleOAuthClient implements OAuthProvider {
+  readonly id = 'google';
+  readonly identityScopes = GOOGLE_OAUTH.identityScopes;
   private readonly clientId: string;
   private readonly clientSecret: string;
 
-  constructor(config: ConfigService<Env, true>) {
+  constructor(config: ConfigService<OAuthEnv, true>) {
     this.clientId = config.get('GOOGLE_CLIENT_ID', { infer: true });
     this.clientSecret = config.get('GOOGLE_CLIENT_SECRET', { infer: true });
   }
 
-  /** Trades the code of the callback, and the PKCE verifier, for tokens. */
+  authorizationUrl(request: AuthorizationRequest): string {
+    const url = new URL(GOOGLE_OAUTH.authorizationUrl);
+    url.searchParams.set('client_id', this.clientId);
+    url.searchParams.set('redirect_uri', request.redirectUri);
+    url.searchParams.set('response_type', 'code');
+    url.searchParams.set('scope', request.scopes.join(' '));
+    url.searchParams.set('state', request.state);
+    url.searchParams.set('code_challenge', request.codeChallenge);
+    url.searchParams.set('code_challenge_method', 'S256');
+    // Without it there is no refresh token, and the worker can't act after an hour.
+    url.searchParams.set('access_type', 'offline');
+    // Google sends a refresh token only on a consent screen.
+    url.searchParams.set('prompt', 'consent');
+    return url.toString();
+  }
+
   exchangeCode(
     code: string,
     codeVerifier: string,
     redirectUri: string,
-  ): Promise<GoogleTokens> {
+  ): Promise<OAuthTokens> {
     return this.requestTokens({
       grant_type: 'authorization_code',
       code,
@@ -45,8 +51,7 @@ export class GoogleOAuthClient {
     });
   }
 
-  /** Gets a new access token with the refresh token. `invalid_grant` means access was lost. */
-  refresh(refreshToken: string): Promise<GoogleTokens> {
+  refresh(refreshToken: string): Promise<OAuthTokens> {
     return this.requestTokens({
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
@@ -54,21 +59,37 @@ export class GoogleOAuthClient {
   }
 
   /** The email address of the account the access token belongs to. */
-  async fetchEmail(accessToken: string): Promise<string> {
+  async fetchAccountLabel(accessToken: string): Promise<string> {
     const response = await fetch(GOOGLE_OAUTH.userInfoUrl, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
-    if (!response.ok) throw new GoogleOAuthError(`http_${response.status}`);
+    if (!response.ok) throw new OAuthProviderError(`http_${response.status}`);
     const body = (await response.json()) as { email?: unknown };
     if (typeof body.email !== 'string') {
-      throw new GoogleOAuthError('no_email');
+      throw new OAuthProviderError('no_email');
     }
     return body.email;
   }
 
+  async revoke(token: string): Promise<void> {
+    const response = await fetch(GOOGLE_OAUTH.revokeUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token }),
+    });
+    if (!response.ok) {
+      const body = (await response.json().catch(() => ({}))) as {
+        error?: unknown;
+      };
+      throw new OAuthProviderError(
+        typeof body.error === 'string' ? body.error : `http_${response.status}`,
+      );
+    }
+  }
+
   private async requestTokens(
     params: Record<string, string>,
-  ): Promise<GoogleTokens> {
+  ): Promise<OAuthTokens> {
     const response = await fetch(GOOGLE_OAUTH.tokenUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -86,7 +107,7 @@ export class GoogleOAuthClient {
       error?: unknown;
     };
     if (!response.ok || typeof body.access_token !== 'string') {
-      throw new GoogleOAuthError(
+      throw new OAuthProviderError(
         typeof body.error === 'string' ? body.error : `http_${response.status}`,
       );
     }

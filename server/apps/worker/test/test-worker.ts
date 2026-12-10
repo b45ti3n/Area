@@ -1,7 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { ConnectorsModule } from '@app/connectors';
 import { DatabaseModule } from '@app/database';
+import { encrypt, OAuthModule, TOKEN_KEY_ID } from '@app/oauth';
+import { ConfigModule } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import pg from 'pg';
+import { validateEnv } from '../src/config/env.js';
 import { RUN_EXECUTOR_OPTIONS, RunExecutor } from '../src/runs/run-executor.js';
 import { RunQueue } from '../src/runs/run-queue.js';
 import { TriggerPoller } from '../src/triggers/trigger-poller.js';
@@ -21,6 +25,16 @@ export interface TestWorker {
     definition: WorkflowFixture,
     options?: { enabled?: boolean },
   ): Promise<string>;
+  /**
+   * Connects the owner of `workflowId` to the service, with an access token valid for an
+   * hour, stored encrypted as the API does.
+   */
+  connect(
+    workflowId: string,
+    serviceId: string,
+    accessToken: string,
+    options?: { status?: 'active' | 'needs_reauth' },
+  ): Promise<void>;
   /** A pending run of `workflowId`. */
   pendingRun(
     workflowId: string,
@@ -42,7 +56,17 @@ export async function createTestWorker(
 ): Promise<TestWorker> {
   const url = process.env.DATABASE_URL!;
   const module = await Test.createTestingModule({
-    imports: [DatabaseModule.forRoot({ url }), ConnectorsModule],
+    imports: [
+      // The environment set by the e2e setup, as the worker reads it.
+      ConfigModule.forRoot({
+        isGlobal: true,
+        ignoreEnvFile: true,
+        validate: validateEnv,
+      }),
+      DatabaseModule.forRoot({ url }),
+      ConnectorsModule,
+      OAuthModule,
+    ],
     providers: [
       RunQueue,
       RunExecutor,
@@ -95,6 +119,29 @@ export async function createTestWorker(
         ],
       );
       return rows[0].id;
+    },
+    async connect(
+      workflowId,
+      serviceId,
+      accessToken,
+      { status = 'active' } = {},
+    ) {
+      const key = Buffer.from(process.env.TOKEN_ENCRYPTION_KEY!, 'base64');
+      await db.query(
+        `INSERT INTO connections
+           (id, user_id, service_id, account_label, access_token_enc, key_id,
+            access_expires_at, status)
+         SELECT $1, user_id, $2, 'me@example.com', $3, $4, now() + interval '1 hour', $5
+         FROM workflows WHERE id = $6`,
+        [
+          randomUUID(),
+          serviceId,
+          encrypt(accessToken, key),
+          TOKEN_KEY_ID,
+          status,
+          workflowId,
+        ],
+      );
     },
     async pendingRun(workflowId, payload = {}) {
       const { rows } = await db.query<{ id: string }>(

@@ -1,5 +1,15 @@
+/** What a reaction gets besides its params. */
+export interface ReactionContext {
+  /**
+   * A working access token of the workflow owner's connection to the service. Only
+   * connectors with `auth` call it. Throws when the service is not connected.
+   */
+  accessToken(): Promise<string>;
+}
+
 export type ReactionHandler = (
   params: Record<string, unknown>,
+  context: ReactionContext,
 ) => Promise<Record<string, unknown>>;
 
 /** One occurrence of an Action: `key` identifies it, so it never starts a run twice. */
@@ -19,8 +29,18 @@ export type ActionPoller = (
   now: Date,
 ) => Promise<{ events: TriggerEvent[]; cursor: unknown }>;
 
+/** How the user connects a service with OAuth 2.0. */
+export interface ConnectorAuth {
+  /** Who issues the tokens: an id of `@app/oauth`'s providers. */
+  provider: 'google';
+  /** What the Actions and REActions need. The connection is refused without all of them. */
+  scopes: string[];
+}
+
 export type Connector = {
   serviceId: string;
+  /** Present when the user must connect the service; absent when it needs no account. */
+  auth?: ConnectorAuth;
   /** One poller per Action id: `{ schedule: ... }`. */
   actions?: Record<string, ActionPoller>;
   reactions: Record<string, ReactionHandler>;

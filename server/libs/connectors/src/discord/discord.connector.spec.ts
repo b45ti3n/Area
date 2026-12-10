@@ -1,8 +1,15 @@
+import type { ReactionContext } from '../connector.types.js';
 import { discordConnector } from './discord.connector.js';
 
 const WEBHOOK_URL = 'https://discord.com/api/webhooks/123/abc';
-const sendMessage = discordConnector.reactions.send_message;
-const editMessage = discordConnector.reactions.edit_message;
+/** Discord webhooks need no connection. */
+const context: ReactionContext = {
+  accessToken: () => Promise.reject(new Error('No token for Discord')),
+};
+const sendMessage = (params: Record<string, unknown>) =>
+  discordConnector.reactions.send_message(params, context);
+const editMessage = (params: Record<string, unknown>) =>
+  discordConnector.reactions.edit_message(params, context);
 
 describe('discordConnector', () => {
   const fetchMock = vi.fn();

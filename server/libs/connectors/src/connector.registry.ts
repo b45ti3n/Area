@@ -5,9 +5,14 @@ import type {
   ReactionHandler,
 } from './connector.types.js';
 import { discordConnector } from './discord/discord.connector.js';
+import { gmailConnector } from './gmail/gmail.connector.js';
 import { timerConnector } from './timer/timer.connector.js';
 
-const CONNECTORS: Connector[] = [discordConnector, timerConnector];
+const CONNECTORS: Connector[] = [
+  discordConnector,
+  gmailConnector,
+  timerConnector,
+];
 
 @Injectable()
 export class ConnectorRegistry {

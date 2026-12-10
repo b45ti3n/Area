@@ -49,6 +49,18 @@ describe('catalogue and connectors', () => {
     );
   });
 
+  it('connects with OAuth exactly the services the catalogue says, at the same provider', () => {
+    const fromCatalogue = CATALOG.services
+      .map(
+        (s) => `${s.id}:${s.auth.type === 'oauth2' ? s.auth.provider : 'none'}`,
+      )
+      .sort();
+    const fromConnectors = connectors
+      .map((c) => `${c.serviceId}:${c.auth?.provider ?? 'none'}`)
+      .sort();
+    expect(fromConnectors).toEqual(fromCatalogue);
+  });
+
   it('evaluates every condition operator of the catalogue, and nothing else', () => {
     expect([...CONDITION_OPERATORS].sort()).toEqual(
       CATALOG.conditionOperators.map((o) => o.id).sort(),
@@ -122,6 +134,46 @@ describe('catalogue and connectors', () => {
         const check = validate(definition(params));
         expect(check.valid).toBe(false);
       }
+    });
+
+    it('is valid with both Gmail reactions, the reply answering the sent email', () => {
+      const mail = {
+        nodes: [
+          {
+            id: 'trigger',
+            type: 'trigger',
+            service: 'timer',
+            action: 'schedule',
+            params: weekdays8am,
+          },
+          {
+            id: 'sent',
+            type: 'reaction',
+            service: 'gmail',
+            reaction: 'send_email',
+            params: {
+              to: 'team@example.com',
+              subject: 'Report of {{ trigger.date }}',
+              body: 'Good morning',
+            },
+          },
+          {
+            id: 'reply',
+            type: 'reaction',
+            service: 'gmail',
+            reaction: 'reply_to_email',
+            params: {
+              messageId: '{{ sent.messageId }}',
+              body: 'Thread {{ sent.threadId }}',
+            },
+          },
+        ],
+        edges: [
+          { from: 'trigger', to: 'sent' },
+          { from: 'sent', to: 'reply' },
+        ],
+      };
+      expect(validate(mail)).toMatchObject({ valid: true });
     });
   });
 });

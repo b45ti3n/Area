@@ -167,6 +167,64 @@ export const CATALOG: Catalog = {
         },
       ],
     },
+    {
+      id: 'gmail',
+      name: 'Gmail',
+      description: 'Sends emails from your Google account.',
+      auth: { type: 'oauth2', provider: 'google' },
+      actions: [],
+      reactions: [
+        {
+          id: 'send_email',
+          name: 'Send an email',
+          description: 'Sends a plain text email from the connected account.',
+          params: {
+            type: 'object',
+            properties: {
+              to: {
+                type: 'string',
+                title: 'To',
+                description: 'One address, or several separated by commas',
+              },
+              subject: { type: 'string', title: 'Subject' },
+              body: { type: 'string', title: 'Body', 'x-multiline': true },
+            },
+            required: ['to', 'subject', 'body'],
+          },
+          outputs: {
+            messageId: { type: 'string', description: 'Id of the sent email' },
+            threadId: {
+              type: 'string',
+              description: 'Id of the conversation of the email',
+            },
+          },
+        },
+        {
+          id: 'reply_to_email',
+          name: 'Reply to an email',
+          description:
+            'Answers an email of the connected account in its conversation, to its sender.',
+          params: {
+            type: 'object',
+            properties: {
+              messageId: {
+                type: 'string',
+                title: 'Id of the email to answer',
+              },
+              body: { type: 'string', title: 'Body', 'x-multiline': true },
+            },
+            required: ['messageId', 'body'],
+          },
+          outputs: {
+            messageId: { type: 'string', description: 'Id of the reply' },
+            threadId: {
+              type: 'string',
+              description: 'Id of the conversation of the email',
+            },
+          },
+        },
+      ],
+    },
   ],
   conditionOperators: [
     { id: 'equals', name: 'is equal to', operands: 2 },
