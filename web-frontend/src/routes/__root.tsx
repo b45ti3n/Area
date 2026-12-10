@@ -5,10 +5,12 @@ import {
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { Session } from '../auth';
+import type { ServicesApi } from '../services';
 import { ToastRegion } from '../components/ui/Toast';
 
 export interface RouterContext {
   auth: Session;
+  services: ServicesApi;
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({
