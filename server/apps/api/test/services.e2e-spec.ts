@@ -185,4 +185,65 @@ describe('Services (e2e)', () => {
         .expect(404);
     });
   });
+
+  describe('GET /services/{serviceId}/connection/callback', () => {
+    const callback = '/api/v1/services/gmail/connection/callback';
+
+    /** Starts a flow and returns the state Google sends back. */
+    async function start(client: 'web' | 'mobile') {
+      const ada = await signedIn();
+      const response = await ada
+        .post('/api/v1/services/gmail/connection/authorize', { client })
+        .expect(200);
+      const url = new URL(response.body.authorizationUrl as string);
+      return url.searchParams.get('state') ?? '';
+    }
+
+    it('takes the extra parameters Google adds, and connects', async () => {
+      fetchMock.mockImplementation(async (url: string) =>
+        url === 'https://oauth2.googleapis.com/token'
+          ? Response.json({
+              access_token: 'the-access',
+              refresh_token: 'the-refresh',
+              expires_in: 3600,
+              scope:
+                'openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send',
+            })
+          : Response.json({ email: 'ada@gmail.com' }),
+      );
+      const state = await start('mobile');
+
+      const response = await http()
+        .get(callback)
+        .query({ code: 'c', state, scope: 'openid', authuser: '0' })
+        .expect(302);
+
+      expect(response.headers.location).toBe(
+        'area://services?service=gmail&status=connected',
+      );
+    });
+
+    it('redirects instead of failing when a parameter is repeated', async () => {
+      const response = await http()
+        .get(`${callback}?state=a&state=b&code=c`)
+        .expect(302);
+
+      expect(response.headers.location).toBe(
+        `${process.env.WEB_URL}/services?service=gmail&error=flow_expired`,
+      );
+    });
+
+    it('takes a repeated code for no code at all', async () => {
+      const state = await start('mobile');
+
+      const response = await http()
+        .get(`${callback}?state=${state}&code=a&code=b`)
+        .expect(302);
+
+      expect(response.headers.location).toBe(
+        'area://services?service=gmail&error=access_denied',
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
 });

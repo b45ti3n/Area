@@ -20,18 +20,12 @@ import {
   type OAuthFlow,
   OAuthFlowsRepository,
 } from './oauth-flows.repository.js';
+import type { CallbackQuery } from './services.schemas.js';
 
 /** How long the user has to accept at the provider. */
 const FLOW_TTL_MS = 10 * 60 * 1000;
 
 export type OAuthClient = 'web' | 'mobile';
-
-/** What the provider adds to the callback URL. */
-export interface CallbackQuery {
-  code?: string;
-  state?: string;
-  error?: string;
-}
 
 /** Codes sent back to the client in the redirect, see docs/api.md. */
 type CallbackError =
