@@ -23,7 +23,7 @@ async function bootstrap() {
   });
 
   await app.listen(
-    app.get(ConfigService<Env, true>).get('PORT', { infer: true }),
+    app.get(ConfigService<Env, true>).get('API_PORT', { infer: true }),
   );
 }
 await bootstrap();

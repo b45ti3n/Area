@@ -46,7 +46,7 @@ function LoginPage() {
     auth.service
       .providers()
       .then((list) => active && setProviders(list))
-      .catch(() => {}); // No buttons if the list can't be loaded.
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -78,7 +78,6 @@ function LoginPage() {
 
   return (
     <AuthLayout title={t('auth.login.title')}>
-      <FormAlert tone="info">{t('auth.standInNotice')}</FormAlert>
       {error && <FormAlert>{error}</FormAlert>}
 
       <Form onSubmit={onSubmit} className="flex flex-col gap-4">

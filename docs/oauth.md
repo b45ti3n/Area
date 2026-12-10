@@ -84,14 +84,14 @@ One Google Cloud project serves the whole team. To create it:
 2. In **Google Auth Platform**:
    - **Branding / Audience**: external app, in **Testing**; add every tester's Gmail address in **Test users**.
    - **Data access**: `openid`, `.../auth/userinfo.email`, `.../auth/gmail.readonly`, `.../auth/gmail.send`.
-   - **Clients**: create a **Web application** client with the redirect URI `http://localhost:3000/api/v1/services/gmail/connection/callback`.
-3. Fill `server/.env`:
+   - **Clients**: create a **Web application** client with the redirect URI `http://localhost:8080/api/v1/services/gmail/connection/callback`.
+3. Fill the `.env` at the root of the repository:
 
 | Variable | Value |
 |---|---|
 | `TOKEN_ENCRYPTION_KEY` | `openssl rand -base64 32` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From the client created in step 2. Share them privately, never in the repository |
-| `API_URL` | Public origin of the API, `http://localhost:3000` by default. The redirect URI declared at Google must be `<API_URL>/api/v1/services/gmail/connection/callback` |
+| `API_URL` | Public origin of the API, `http://localhost:${API_PORT}` in `.env.example` (`http://localhost:8080`). The redirect URI declared at Google must be `<API_URL>/api/v1/services/gmail/connection/callback` |
 
 Without these variables the server does not start.
 
