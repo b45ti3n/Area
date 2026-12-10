@@ -4,12 +4,12 @@ import {
   useRouter,
   type ErrorComponentProps,
 } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormAlert } from '../../components/FormAlert';
 import { ServiceCard } from '../../components/ServiceCard';
 import { Button } from '../../components/ui/Button';
 import i18n from '../../i18n';
+import { useReloadOnLanguageChange } from '../../i18n/useReloadOnLanguageChange';
 import { servicesErrorCode } from '../../services';
 
 const CALLBACK_ERRORS = [
@@ -118,18 +118,6 @@ function ServicesPage() {
       )}
     </>
   );
-}
-
-/** Reloads the catalogue when the user picks another language. */
-function useReloadOnLanguageChange() {
-  const { i18n: current } = useTranslation();
-  const router = useRouter();
-  const language = useRef(current.resolvedLanguage);
-  useEffect(() => {
-    if (language.current === current.resolvedLanguage) return;
-    language.current = current.resolvedLanguage;
-    void router.invalidate();
-  }, [current.resolvedLanguage, router]);
 }
 
 /**
