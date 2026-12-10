@@ -2,22 +2,15 @@ import type { ApiClient } from '../api/client';
 import type { Catalog, ServiceState } from './types';
 
 export type ServicesErrorCode =
-  | 'not_connected'
-  | 'service_in_use'
-  | 'connection_required'
-  | 'no_auth_needed'
-  | 'network'
-  | 'unknown';
+  'not_found' | 'no_auth_needed' | 'network' | 'unknown';
 
 export class ServicesError extends Error {
   readonly code: ServicesErrorCode;
-  readonly workflowIds: string[];
 
-  constructor(code: ServicesErrorCode, workflowIds: string[] = []) {
+  constructor(code: ServicesErrorCode) {
     super(code);
     this.name = 'ServicesError';
     this.code = code;
-    this.workflowIds = workflowIds;
   }
 }
 
@@ -26,10 +19,6 @@ export interface ServicesApi {
   catalog(language: string): Promise<Catalog>;
   /** GET /services: the user's subscription and connection for each service. */
   states(): Promise<ServiceState[]>;
-  /** PUT /services/{id}/subscription, for services without an account. */
-  subscribe(serviceId: string): Promise<void>;
-  /** DELETE /services/{id}/subscription. Fails with `service_in_use`. */
-  unsubscribe(serviceId: string): Promise<void>;
   /** POST /services/{id}/connection/authorize: the provider URL to open. */
   authorizeConnection(serviceId: string): Promise<string>;
   /** DELETE /services/{id}/connection. Succeeds if there was no connection. */
@@ -42,9 +31,7 @@ export function servicesErrorCode(error: unknown): ServicesErrorCode {
 }
 
 /**
- * Turns a failed openapi-fetch answer into a ServicesError. A 404 means the
- * server doesn't have the route yet (`not_connected`); 409 bodies carry the
- * problem `code`, and `workflowIds` for `service_in_use`.
+ * Turns a failed openapi-fetch answer into a ServicesError.
  *
  * @param response The response, or undefined when the server was unreachable.
  * @param body The parsed error body.
@@ -54,22 +41,11 @@ function toServicesError(
   body: unknown,
 ): ServicesError {
   if (!response) return new ServicesError('network');
-  if (response.status === 404) return new ServicesError('not_connected');
-  const { code, workflowIds } = (body ?? {}) as {
-    code?: unknown;
-    workflowIds?: unknown;
-  };
-  if (
-    code === 'service_in_use' ||
-    code === 'connection_required' ||
-    code === 'no_auth_needed'
-  ) {
-    return new ServicesError(
-      code,
-      Array.isArray(workflowIds) ? (workflowIds as string[]) : [],
-    );
-  }
-  return new ServicesError('unknown');
+  if (response.status === 404) return new ServicesError('not_found');
+  const { code } = (body ?? {}) as { code?: unknown };
+  return new ServicesError(
+    code === 'no_auth_needed' ? 'no_auth_needed' : 'unknown',
+  );
 }
 
 /**
@@ -108,16 +84,6 @@ export function createServicesApi(client: ApiClient): ServicesApi {
         client.GET('/catalog', { headers: { 'Accept-Language': language } }),
       ),
     states: () => run(() => client.GET('/services')),
-    async subscribe(serviceId) {
-      await run(() =>
-        client.PUT('/services/{serviceId}/subscription', path(serviceId)),
-      );
-    },
-    async unsubscribe(serviceId) {
-      await run(() =>
-        client.DELETE('/services/{serviceId}/subscription', path(serviceId)),
-      );
-    },
     async authorizeConnection(serviceId) {
       const { authorizationUrl } = await run(() =>
         client.POST('/services/{serviceId}/connection/authorize', {
@@ -133,7 +99,7 @@ export function createServicesApi(client: ApiClient): ServicesApi {
           client.DELETE('/services/{serviceId}/connection', path(serviceId)),
         );
       } catch (error) {
-        if (servicesErrorCode(error) !== 'not_connected') throw error;
+        if (servicesErrorCode(error) !== 'not_found') throw error;
       }
     },
   };

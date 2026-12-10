@@ -101,6 +101,12 @@ A route the server does not have yet answers 404, which the app treats as
 register, verify email and login, but not refresh, logout or the "Sign in with…"
 routes, so **a reload signs you out** until `/auth/refresh` exists.
 
+Leaving for a provider's consent page (connecting a service) is a full page load too.
+So that the user doesn't come back signed out, `auth.keepForRedirect()` puts the access
+token in this tab's `sessionStorage` just before leaving, and the next `restore()` takes
+it back and deletes it. The token lives 15 minutes; if it expired meanwhile, the user
+signs in again.
+
 ### Components
 
 Use the kit in `src/components/ui/` (`Button`, `TextField`, `Select`, `Modal`, toasts)
@@ -138,16 +144,11 @@ service is hard-coded: a new one in the server's catalogue shows up on its own.
   `/services?service=…&status=connected` or `&error=<code>`, which the page shows as a
   message. **Disconnect** asks for confirmation first; **Reconnect** appears when the
   provider refused the tokens (`needs_reauth`).
-- Services without an account: **Add** and **Remove** (`/services/{id}/subscription`).
-  Removing a service that workflows use says how many block it.
+- Services without an account (Timer, Discord webhooks) are shown as ready to use,
+  with no buttons: the server needs nothing from the user for them.
 - Pages reach the API through `ServicesApi` (`src/services/api.ts`), passed in the
   router context like the session, so tests swap it for a fake
   (`src/test/fakeServicesApi.ts`).
-
-The server has `GET /catalog` and the connection routes (authorize and callback), but
-not `GET /services` or the subscription and disconnection routes yet. Until it does,
-the page lists the catalogue, says the connections can't be shown yet, and offers only
-**Connect** on OAuth 2.0 services.
 
 ### API errors
 

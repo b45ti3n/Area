@@ -36,23 +36,6 @@ export interface PendingPaths {
       responses: { 200: Json<ServiceState[]>; 404: Problem };
     };
   };
-  '/services/{serviceId}/subscription': {
-    parameters: ServiceParams;
-    put: {
-      parameters: ServiceParams;
-      requestBody?: never;
-      responses: { 200: Json<ServiceState>; 404: Problem; 409: Problem };
-    };
-    delete: {
-      parameters: ServiceParams;
-      requestBody?: never;
-      responses: {
-        204: Empty;
-        404: Problem;
-        409: Json<{ code: string; workflowIds?: string[] }>;
-      };
-    };
-  };
   '/services/{serviceId}/connection/authorize': {
     parameters: ServiceParams;
     post: {

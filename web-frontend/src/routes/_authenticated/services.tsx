@@ -34,10 +34,7 @@ export const Route = createFileRoute('/_authenticated/services')({
   loader: async ({ context }) => {
     const [catalog, states] = await Promise.all([
       context.services.catalog(i18n.resolvedLanguage ?? 'en'),
-      context.services.states().catch((caught: unknown) => {
-        if (servicesErrorCode(caught) === 'not_connected') return null;
-        throw caught;
-      }),
+      context.services.states(),
     ]);
     return { catalog, states };
   },
@@ -53,7 +50,7 @@ export const Route = createFileRoute('/_authenticated/services')({
 function ServicesPage() {
   const { t } = useTranslation();
   const { catalog, states } = Route.useLoaderData();
-  const { services } = Route.useRouteContext();
+  const { auth, services } = Route.useRouteContext();
   const search = Route.useSearch();
   const navigate = useNavigate();
   const router = useRouter();
@@ -69,6 +66,10 @@ function ServicesPage() {
       : t('services.callback.unknown', {
           service: nameOf(search.service ?? ''),
         });
+  const openProvider = (url: string) => {
+    auth.keepForRedirect();
+    window.location.assign(url);
+  };
   const dismiss = () => void navigate({ to: '/services', search: {} });
 
   return (
@@ -93,12 +94,6 @@ function ServicesPage() {
         </div>
       )}
 
-      {states === null && (
-        <div className="mb-6 rounded-md bg-surface p-3 text-text [&>div]:mb-0">
-          <FormAlert tone="info">{t('services.statesUnavailable')}</FormAlert>
-        </div>
-      )}
-
       {catalog.services.length === 0 ? (
         <p className="text-on-canvas-muted">{t('services.empty')}</p>
       ) : (
@@ -108,15 +103,14 @@ function ServicesPage() {
               key={service.id}
               service={service}
               state={
-                states === null
-                  ? null
-                  : (states.find((state) => state.id === service.id) ?? {
-                      id: service.id,
-                      subscribed: false,
-                      connection: null,
-                    })
+                states.find((state) => state.id === service.id) ?? {
+                  id: service.id,
+                  subscribed: false,
+                  connection: null,
+                }
               }
               api={services}
+              openProvider={openProvider}
               onChanged={() => router.invalidate()}
             />
           ))}

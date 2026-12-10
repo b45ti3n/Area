@@ -53,8 +53,6 @@ export function createFakeServicesApi(
   return {
     catalog: vi.fn<ServicesApi['catalog']>(() => Promise.resolve(testCatalog)),
     states: vi.fn<ServicesApi['states']>(() => Promise.resolve(notSubscribed)),
-    subscribe: vi.fn<ServicesApi['subscribe']>(() => Promise.resolve()),
-    unsubscribe: vi.fn<ServicesApi['unsubscribe']>(() => Promise.resolve()),
     authorizeConnection: vi.fn<ServicesApi['authorizeConnection']>(() =>
       Promise.resolve('https://accounts.example/connect'),
     ),

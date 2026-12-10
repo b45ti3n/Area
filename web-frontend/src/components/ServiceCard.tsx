@@ -15,25 +15,27 @@ const badgeTone: Record<Badge['tone'], string> = {
 };
 
 /**
- * One service of the catalogue with the user's state for it, and the buttons
- * to connect, reconnect or disconnect it (OAuth 2.0 services), or to add or
- * remove it (services without an account).
+ * One service of the catalogue with the user's state for it. An OAuth 2.0
+ * service can be connected, reconnected or disconnected; a service without an
+ * account is ready to use and has no buttons.
  *
  * @param service The service, from the catalogue.
- * @param state The user's state for it; null when the server can't tell yet,
- * in which case only Connect is offered.
+ * @param state The user's state for it.
  * @param api The services API to call.
+ * @param openProvider Opens the provider's consent page at `url`.
  * @param onChanged Called after a change, to reload the states.
  */
 export function ServiceCard({
   service,
   state,
   api,
+  openProvider,
   onChanged,
 }: {
   service: ServiceDefinition;
-  state: ServiceState | null;
+  state: ServiceState;
   api: ServicesApi;
+  openProvider: (url: string) => void;
   onChanged: () => Promise<void>;
 }) {
   const { t } = useTranslation();
@@ -42,7 +44,8 @@ export function ServiceCard({
   const [error, setError] = useState<string | null>(null);
   const titleId = `service-${service.id}`;
   const usesAccount = service.auth.type === 'oauth2';
-  const connection = state?.connection ?? null;
+  const connection = state.connection;
+  const isActive = connection?.status === 'active';
 
   const act = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -50,41 +53,35 @@ export function ServiceCard({
     try {
       await action();
     } catch (caught) {
-      setError(errorMessage(caught, service.name));
+      setError(errorMessage(caught));
       setBusy(false);
     }
   };
 
-  const change = (action: () => Promise<void>) =>
+  const connect = () =>
+    act(async () => openProvider(await api.authorizeConnection(service.id)));
+
+  const disconnect = () =>
     act(async () => {
-      await action();
+      await api.disconnect(service.id);
       await onChanged();
       setBusy(false);
     });
 
-  const connect = () =>
-    act(async () => {
-      window.location.assign(await api.authorizeConnection(service.id));
-    });
-
-  let badge: Badge | null = null;
-  if (state && usesAccount) {
-    if (connection?.status === 'active') {
-      badge = {
-        label: t('services.status.connectedAs', {
-          account: connection.accountLabel,
-        }),
-        tone: 'success',
-      };
-    } else if (connection?.status === 'needs_reauth') {
-      badge = { label: t('services.status.needsReauth'), tone: 'danger' };
-    } else {
-      badge = { label: t('services.status.notConnected'), tone: 'muted' };
-    }
-  } else if (state) {
-    badge = state.subscribed
-      ? { label: t('services.status.added'), tone: 'success' }
-      : { label: t('services.status.notAdded'), tone: 'muted' };
+  let badge: Badge;
+  if (!usesAccount) {
+    badge = { label: t('services.status.ready'), tone: 'success' };
+  } else if (isActive) {
+    badge = {
+      label: connection.accountLabel
+        ? t('services.status.connectedAs', { account: connection.accountLabel })
+        : t('services.status.connected'),
+      tone: 'success',
+    };
+  } else if (connection) {
+    badge = { label: t('services.status.needsReauth'), tone: 'danger' };
+  } else {
+    badge = { label: t('services.status.notConnected'), tone: 'muted' };
   }
 
   return (
@@ -115,35 +112,25 @@ export function ServiceCard({
         {usesAccount ? t('services.needsAccount') : t('services.noAccount')}
       </p>
 
-      {badge && (
-        <p
-          className={`inline-flex w-fit items-center gap-2 rounded-full bg-subtle px-2.5 py-0.5 text-xs font-medium ${badgeTone[badge.tone]}`}
-        >
-          <span aria-hidden="true" className="size-2 rounded-full bg-current" />
-          {badge.label}
-        </p>
-      )}
+      <p
+        className={`inline-flex w-fit items-center gap-2 rounded-full bg-subtle px-2.5 py-0.5 text-xs font-medium ${badgeTone[badge.tone]}`}
+      >
+        <span aria-hidden="true" className="size-2 rounded-full bg-current" />
+        {badge.label}
+      </p>
 
       {error && <FormAlert>{error}</FormAlert>}
 
-      {!state && usesAccount && (
+      {usesAccount && (
         <div className="mt-auto flex flex-wrap gap-2 pt-1">
-          <Button isDisabled={busy} onPress={connect}>
-            {t('services.connect', { service: service.name })}
-          </Button>
-        </div>
-      )}
-
-      {state && (
-        <div className="mt-auto flex flex-wrap gap-2 pt-1">
-          {usesAccount && connection?.status !== 'active' && (
+          {!isActive && (
             <Button isDisabled={busy} onPress={connect}>
               {connection
                 ? t('services.reconnect', { service: service.name })
                 : t('services.connect', { service: service.name })}
             </Button>
           )}
-          {usesAccount && connection && (
+          {connection && (
             <DialogTrigger>
               <Button variant="secondary" isDisabled={busy}>
                 {t('services.disconnect', { service: service.name })}
@@ -154,10 +141,14 @@ export function ServiceCard({
                 {({ close }) => (
                   <>
                     <p className="mb-6 text-sm">
-                      {t('services.disconnectBody', {
-                        service: service.name,
-                        account: connection.accountLabel,
-                      })}
+                      {connection.accountLabel
+                        ? t('services.disconnectBody', {
+                            service: service.name,
+                            account: connection.accountLabel,
+                          })
+                        : t('services.disconnectBodyNoAccount', {
+                            service: service.name,
+                          })}
                     </p>
                     <div className="flex justify-end gap-2">
                       <Button variant="secondary" onPress={close}>
@@ -167,7 +158,7 @@ export function ServiceCard({
                         variant="danger"
                         onPress={() => {
                           close();
-                          void change(() => api.disconnect(service.id));
+                          void disconnect();
                         }}
                       >
                         {t('services.confirmDisconnect')}
@@ -177,23 +168,6 @@ export function ServiceCard({
                 )}
               </Modal>
             </DialogTrigger>
-          )}
-          {!usesAccount && !state.subscribed && (
-            <Button
-              isDisabled={busy}
-              onPress={() => change(() => api.subscribe(service.id))}
-            >
-              {t('services.add', { service: service.name })}
-            </Button>
-          )}
-          {!usesAccount && state.subscribed && (
-            <Button
-              variant="secondary"
-              isDisabled={busy}
-              onPress={() => change(() => api.unsubscribe(service.id))}
-            >
-              {t('services.remove', { service: service.name })}
-            </Button>
           )}
         </div>
       )}

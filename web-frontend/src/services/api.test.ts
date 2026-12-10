@@ -52,20 +52,11 @@ describe('createServicesApi', () => {
     expect(await lastRequest().json()).toEqual({ client: 'web' });
   });
 
-  it('reports a route the server does not have yet as not_connected', async () => {
+  it('reports an unknown service as not_found', async () => {
     const { services } = apiAnswering(problem(404, { code: 'not_found' }));
-    expect((await errorOf(services.states())).code).toBe('not_connected');
-  });
-
-  it('keeps the workflows that block an unsubscription', async () => {
-    const { services, lastRequest } = apiAnswering(
-      problem(409, { code: 'service_in_use', workflowIds: ['w1'] }),
+    expect((await errorOf(services.authorizeConnection('nope'))).code).toBe(
+      'not_found',
     );
-
-    const error = await errorOf(services.unsubscribe('timer'));
-    expect(lastRequest().method).toBe('DELETE');
-    expect(error.code).toBe('service_in_use');
-    expect(error.workflowIds).toEqual(['w1']);
   });
 
   it('treats disconnecting a service with no connection as done', async () => {
@@ -75,7 +66,7 @@ describe('createServicesApi', () => {
 
   it('reports an unreachable server as network', async () => {
     const { services } = apiAnswering(new TypeError('Failed to fetch'));
-    expect((await errorOf(services.subscribe('timer'))).code).toBe('network');
+    expect((await errorOf(services.states())).code).toBe('network');
   });
 
   it('reports a server error as unknown', async () => {

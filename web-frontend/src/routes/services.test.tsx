@@ -38,7 +38,6 @@ describe('services page', () => {
     expect(gmail).toHaveTextContent('1 trigger · 1 reaction · Account needed');
     expect(gmail).toHaveTextContent('Not connected');
     expect(await card('Timer')).toHaveTextContent('No account needed');
-    expect(await card('Timer')).toHaveTextContent('Not added');
     expect(services.catalog).toHaveBeenCalledWith('en');
   });
 
@@ -59,6 +58,7 @@ describe('services page', () => {
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith('https://accounts.example/connect'),
     );
+    expect(sessionStorage.getItem('hooked.handoff')).toBe('access-1');
   });
 
   it('shows the connected account and disconnects after confirming', async () => {
@@ -141,59 +141,34 @@ describe('services page', () => {
     ).toBeInTheDocument();
   });
 
-  it('adds a service that needs no account', async () => {
-    const { services } = renderApp('/services', { loggedIn: true });
-
-    await userEvent.click(
-      within(await card('Timer')).getByRole('button', { name: 'Add Timer' }),
-    );
-
-    expect(services.subscribe).toHaveBeenCalledWith('timer');
-    await waitFor(() => expect(services.states).toHaveBeenCalledTimes(2));
-  });
-
-  it('explains why a service used by workflows cannot be removed', async () => {
+  it('shows "Connected" when the server has no account name', async () => {
     renderApp('/services', {
       loggedIn: true,
       services: {
-        states: vi.fn<ServicesApi['states']>(async () => connectedGmail),
-        unsubscribe: vi.fn<ServicesApi['unsubscribe']>(() =>
-          Promise.reject(new ServicesError('service_in_use', ['w1', 'w2'])),
-        ),
+        states: vi.fn<ServicesApi['states']>(async () => [
+          {
+            id: 'gmail',
+            subscribed: true,
+            connection: {
+              status: 'active',
+              accountLabel: null,
+              connectedAt: '2026-12-07T13:30:00Z',
+            },
+          },
+        ]),
       },
     });
+
+    expect(await card('Gmail')).toHaveTextContent('Connected');
+    expect(await card('Gmail')).not.toHaveTextContent('Connected as');
+  });
+
+  it('shows a service without an account as ready, with no buttons', async () => {
+    renderApp('/services', { loggedIn: true });
 
     const timer = await card('Timer');
-    await userEvent.click(
-      within(timer).getByRole('button', { name: 'Remove Timer' }),
-    );
-
-    expect(await within(timer).findByRole('alert')).toHaveTextContent(
-      '2 workflows still use Timer. Delete or change them first.',
-    );
-  });
-
-  it('offers only Connect when the server cannot tell the connections yet', async () => {
-    renderApp('/services', {
-      loggedIn: true,
-      services: {
-        states: vi.fn<ServicesApi['states']>(() =>
-          Promise.reject(new ServicesError('not_connected')),
-        ),
-      },
-    });
-
-    expect(
-      await screen.findByText(/Your connections can't be shown yet/),
-    ).toBeInTheDocument();
-    expect(
-      within(await card('Gmail'))
-        .getAllByRole('button')
-        .map((button) => button.textContent),
-    ).toEqual(['Connect Gmail']);
-    expect(
-      within(await card('Timer')).queryByRole('button'),
-    ).not.toBeInTheDocument();
+    expect(timer).toHaveTextContent('Ready to use');
+    expect(within(timer).queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('shows the result of a connection, then dismisses it', async () => {

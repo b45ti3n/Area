@@ -25,7 +25,7 @@ export interface Catalog {
 
 export interface ServiceConnection {
   status: 'active' | 'needs_reauth';
-  accountLabel: string;
+  accountLabel: string | null;
   connectedAt: string;
 }
 

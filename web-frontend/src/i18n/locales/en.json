@@ -65,7 +65,6 @@
     "empty": "No services are available yet.",
     "loadFailed": "We couldn't load the services.",
     "retry": "Try again",
-    "statesUnavailable": "Your connections can't be shown yet: the server doesn't support it. You can still connect a service.",
     "actions_one": "{{count}} trigger",
     "actions_other": "{{count}} triggers",
     "reactions_one": "{{count}} reaction",
@@ -73,19 +72,18 @@
     "needsAccount": "Account needed",
     "noAccount": "No account needed",
     "status": {
+      "ready": "Ready to use",
+      "connected": "Connected",
       "connectedAs": "Connected as {{account}}",
       "needsReauth": "Reconnect needed",
-      "notConnected": "Not connected",
-      "added": "Added",
-      "notAdded": "Not added"
+      "notConnected": "Not connected"
     },
     "connect": "Connect {{service}}",
     "reconnect": "Reconnect {{service}}",
     "disconnect": "Disconnect {{service}}",
-    "add": "Add {{service}}",
-    "remove": "Remove {{service}}",
     "disconnectTitle": "Disconnect {{service}}?",
     "disconnectBody": "Hooked will no longer have access to {{account}}. Workflows that use {{service}} stop until you connect it again.",
+    "disconnectBodyNoAccount": "Hooked will no longer have access to your {{service}} account. Workflows that use {{service}} stop until you connect it again.",
     "confirmDisconnect": "Disconnect",
     "cancel": "Cancel",
     "dismiss": "Dismiss",
@@ -98,11 +96,8 @@
       "unknown": "We couldn't connect {{service}}. Please try again."
     },
     "errors": {
-      "service_in_use_one": "A workflow still uses {{service}}. Delete or change it first.",
-      "service_in_use_other": "{{count}} workflows still use {{service}}. Delete or change them first.",
-      "not_connected": "This isn't available yet: the server doesn't support it.",
-      "connection_required": "This service needs an account: connect it instead.",
-      "no_auth_needed": "This service needs no account: add it instead.",
+      "not_found": "This service doesn't exist anymore. Reload the page.",
+      "no_auth_needed": "This service needs no account.",
       "network": "Can't reach the server. Check your connection.",
       "unknown": "Something went wrong. Please try again."
     }
