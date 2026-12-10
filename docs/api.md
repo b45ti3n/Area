@@ -132,13 +132,13 @@ Routes under `/auth` that take an email or a password are limited per IP and per
 | GET | `/auth/oidc/{provider}/callback` | Public | ✓ | Provider redirect, for sign-in and linking |
 | POST | `/auth/oidc/exchange` | Public | ✓ | Swap the one-time code for tokens |
 | **Signed-in user** | | | | |
-| GET | `/me` | Bearer | ✓ | Profile |
-| PATCH | `/me` | Bearer | | Change the language |
-| PUT | `/me/password` | Bearer | | Set or change the password |
-| POST | `/me/identities/{provider}/authorize` | Bearer | | Link a sign-in provider to this account |
-| DELETE | `/me/identities/{identityId}` | Bearer | | Unlink a sign-in provider |
-| GET | `/me/export` | Bearer | | Download all personal data (SEC-GDPR) |
-| DELETE | `/me` | Bearer | | Delete the account (SEC-GDPR) |
+| GET | `/users/me` | Bearer | ✓ | Profile |
+| PATCH | `/users/me` | Bearer | | Change the language |
+| PUT | `/users/me/password` | Bearer | | Set or change the password |
+| POST | `/users/me/identities/{provider}/authorize` | Bearer | | Link a sign-in provider to this account |
+| DELETE | `/users/me/identities/{identityId}` | Bearer | | Unlink a sign-in provider |
+| GET | `/users/me/export` | Bearer | | Download all personal data (SEC-GDPR) |
+| DELETE | `/users/me` | Bearer | | Delete the account (SEC-GDPR) |
 | **Catalogue** | | | | |
 | GET | `/catalog` | Public | ✓ | Services, Actions, REActions and condition operators |
 | **Services of the user** | | | | |
@@ -343,7 +343,7 @@ Tokens never travel in the redirect URL: URLs are kept in browser history, in lo
 
 ## 5. Signed-in user
 
-### `GET /me`
+### `GET /users/me`
 
 ```json
 {
@@ -359,7 +359,7 @@ Tokens never travel in the redirect URL: URLs are kept in browser history, in lo
 }
 ```
 
-### `PATCH /me`
+### `PATCH /users/me`
 
 ```json
 { "locale": "en" }
@@ -367,7 +367,7 @@ Tokens never travel in the redirect URL: URLs are kept in browser history, in lo
 
 Returns the updated profile. `422` if the locale is not supported.
 
-### `PUT /me/password`
+### `PUT /users/me/password`
 
 ```json
 { "currentPassword": "…", "newPassword": "…" }
@@ -382,7 +382,7 @@ Returns the updated profile. `422` if the locale is not supported.
 | 401 | `invalid_credentials` | Wrong current password |
 | 422 | `validation_failed` | Password too short or too long, or `currentPassword` missing |
 
-### `POST /me/identities/{provider}/authorize`
+### `POST /users/me/identities/{provider}/authorize`
 
 ```json
 { "client": "web" }
@@ -392,7 +392,7 @@ Same as `/auth/oidc/{provider}/authorize`, with `purpose='link'` and the current
 
 `409 identity_already_linked` if the user already has an identity at this provider.
 
-### `DELETE /me/identities/{identityId}`
+### `DELETE /users/me/identities/{identityId}`
 
 | Status | `code` | When |
 |---|---|---|
@@ -400,11 +400,11 @@ Same as `/auth/oidc/{provider}/authorize`, with `purpose='link'` and the current
 | 404 | `not_found` | Not one of the user's identities |
 | 409 | `last_sign_in_method` | The user has no password and no other identity: they could not sign in any more |
 
-### `GET /me/export` (SEC-GDPR)
+### `GET /users/me/export` (SEC-GDPR)
 
 Returns a JSON file (`Content-Disposition: attachment; filename="area-export.json"`) with the profile, identities, subscriptions, connections (service, account label, status, dates; **never tokens**), workflows and runs. Limited to a few exports per hour.
 
-### `DELETE /me` (SEC-GDPR)
+### `DELETE /users/me` (SEC-GDPR)
 
 ```json
 { "currentPassword": "…" }
@@ -938,7 +938,7 @@ The current [data model](data-model.md) does not cover everything above. To add,
 | `users.email_verified_at timestamptz` | Email confirmation |
 | Table `email_tokens(token_hash PK, user_id, purpose 'verify'\|'reset', expires_at, used_at)` | Email confirmation and password reset |
 | Table `login_codes(code_hash PK, user_id, client, expires_at)` | `/auth/oidc/exchange` |
-| `oauth_flows.purpose` accepts `'link'` | `/me/identities/{provider}/authorize` |
+| `oauth_flows.purpose` accepts `'link'` | `/users/me/identities/{provider}/authorize` |
 | `runs.test boolean` | `/workflows/{id}/test` |
 | `connections.status`: drop `'revoked'` (a disconnected service has no row) | Matches [section 7](#7-services-of-the-user) |
 
