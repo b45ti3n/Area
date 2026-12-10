@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   findTemplates,
   MissingValueError,
@@ -133,17 +134,14 @@ function isEmpty(value: unknown): boolean {
   return false;
 }
 
-/** Strict equality, and the same JSON for objects and arrays. */
+/**
+ * Strict equality, and the same content for objects and arrays: keys in any order (jsonb
+ * doesn't keep it), items in the same order.
+ */
 function equals(a: unknown, b: unknown): boolean {
-  if (
-    typeof a === 'object' &&
-    a !== null &&
-    typeof b === 'object' &&
-    b !== null
-  ) {
-    return JSON.stringify(a) === JSON.stringify(b);
-  }
-  return a === b;
+  return typeof a === 'object' && a !== null
+    ? isDeepStrictEqual(a, b)
+    : a === b;
 }
 
 function toText(value: unknown): string {
