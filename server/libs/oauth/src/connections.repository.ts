@@ -13,7 +13,10 @@ export type Connection = typeof connections.$inferSelect;
 /** A service the user subscribed to, with its connection if it has one. */
 export interface UserService {
   serviceId: string;
-  connection: Pick<Connection, 'status' | 'accountLabel' | 'createdAt'> | null;
+  connection: Pick<
+    Connection,
+    'status' | 'accountLabel' | 'connectedAt'
+  > | null;
 }
 
 export interface SaveConnectionInput {
@@ -49,6 +52,7 @@ export class ConnectionsRepository {
             keyId: input.keyId,
             accessExpiresAt: input.accessExpiresAt,
             status: 'active',
+            connectedAt: sql`now()`,
           },
         })
         .returning({ id: connections.id });
@@ -92,17 +96,17 @@ export class ConnectionsRepository {
         serviceId: subscriptions.serviceId,
         status: connections.status,
         accountLabel: connections.accountLabel,
-        createdAt: connections.createdAt,
+        connectedAt: connections.connectedAt,
       })
       .from(subscriptions)
       .leftJoin(connections, eq(connections.id, subscriptions.connectionId))
       .where(eq(subscriptions.userId, userId));
-    return rows.map(({ serviceId, status, accountLabel, createdAt }) => ({
+    return rows.map(({ serviceId, status, accountLabel, connectedAt }) => ({
       serviceId,
       connection:
-        status === null || createdAt === null
+        status === null || connectedAt === null
           ? null
-          : { status, accountLabel, createdAt },
+          : { status, accountLabel, connectedAt },
     }));
   }
 

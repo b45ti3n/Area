@@ -17,6 +17,8 @@ export const connections = pgTable(
     accessExpiresAt: timestamp('access_expires_at', { withTimezone: true }),
     status: text('status').notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** The latest consent: set again each time the user connects the service. */
+    connectedAt: timestamp('connected_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     check('connections_status_check', sql`${t.status} IN ('active', 'needs_reauth', 'revoked')`),

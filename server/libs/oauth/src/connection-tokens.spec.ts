@@ -40,6 +40,7 @@ describe('ConnectionTokens', () => {
       accessExpiresAt: new Date(Date.now() + HOUR),
       status: 'active',
       createdAt: new Date(),
+      connectedAt: new Date(),
     };
     repository = {
       find: vi.fn(async () => connection),

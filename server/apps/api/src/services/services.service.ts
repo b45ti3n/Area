@@ -89,7 +89,7 @@ export class ServicesService {
           ? {
               status: connection.status,
               accountLabel: connection.accountLabel,
-              connectedAt: connection.createdAt,
+              connectedAt: connection.connectedAt,
             }
           : null,
       };

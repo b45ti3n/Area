@@ -546,6 +546,8 @@ The user's state for **every** service of the catalogue, in the catalogue's orde
 | `active` | Tokens work | Connected |
 | `needs_reauth` | The provider refused the refresh token (access revoked, password changed) | "Reconnect" button, which starts the connection flow again |
 
+`connection.connectedAt` is the date of the latest consent: reconnecting (after `needs_reauth`, or to change account) sets it again.
+
 When the user disconnects, the connection is deleted, so `connection` is `null`; there is no `revoked` value in the API.
 
 ### `PUT /services/{serviceId}/subscription`

@@ -36,7 +36,7 @@ sequenceDiagram
     API->>DB: find and delete the flow by hash(state)
     API->>Google: exchange code + code_verifier for tokens
     API->>Google: read the account email
-    API->>DB: connections: encrypted tokens, key_id, expiry, status active; subscriptions
+    API->>DB: connections: encrypted tokens, key_id, expiry, status active, connected_at now; subscriptions
     API-->>Client: 302 to <web>/services?service=gmail&status=connected (or area://…)
 ```
 

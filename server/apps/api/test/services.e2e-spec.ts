@@ -47,9 +47,10 @@ describe('Services (e2e)', () => {
     const { rows } = await t.db.query<{ id: string }>(
       `INSERT INTO connections
          (id, user_id, service_id, account_label, access_token_enc, refresh_token_enc,
-          key_id, access_expires_at, status, created_at)
+          key_id, access_expires_at, status, created_at, connected_at)
        VALUES (gen_random_uuid(), $1, 'gmail', 'ada@gmail.com', $2, $3, $4,
-               now() + interval '1 hour', $5, '2026-12-07T13:30:00Z')
+               now() + interval '1 hour', $5, '2026-12-07T13:30:00Z',
+               '2026-12-07T13:30:00Z')
        RETURNING id`,
       [
         userId,
@@ -195,8 +196,11 @@ describe('Services (e2e)', () => {
     const callback = '/api/v1/services/gmail/connection/callback';
 
     /** Starts a flow and returns the state Google sends back. */
-    async function start(client: 'web' | 'mobile') {
-      const ada = await signedIn();
+    async function start(
+      client: 'web' | 'mobile',
+      user?: Awaited<ReturnType<typeof signedIn>>,
+    ) {
+      const ada = user ?? (await signedIn());
       const response = await ada
         .post('/api/v1/services/gmail/connection/authorize', { client })
         .expect(200);
@@ -204,7 +208,8 @@ describe('Services (e2e)', () => {
       return url.searchParams.get('state') ?? '';
     }
 
-    it('takes the extra parameters Google adds, and connects', async () => {
+    /** Google accepts the code, with every scope Gmail needs. */
+    function googleAccepts() {
       fetchMock.mockImplementation(async (url: string) =>
         url === 'https://oauth2.googleapis.com/token'
           ? Response.json({
@@ -216,6 +221,10 @@ describe('Services (e2e)', () => {
             })
           : Response.json({ email: 'ada@gmail.com' }),
       );
+    }
+
+    it('takes the extra parameters Google adds, and connects', async () => {
+      googleAccepts();
       const state = await start('mobile');
 
       const response = await http()
@@ -226,6 +235,26 @@ describe('Services (e2e)', () => {
       expect(response.headers.location).toBe(
         'area://services?service=gmail&status=connected',
       );
+    });
+
+    it('gives the date of the new consent when reconnecting', async () => {
+      const ada = await signedIn();
+      await connect(ada.id, 'needs_reauth'); // Connected on 2026-12-07.
+      googleAccepts();
+      const state = await start('web', ada);
+      const before = Date.now();
+
+      await http().get(callback).query({ code: 'c', state }).expect(302);
+
+      const response = await ada.get('/api/v1/services').expect(200);
+      const gmail = (
+        response.body as { id: string; connection: Record<string, string> }[]
+      ).find((service) => service.id === 'gmail');
+      expect(gmail?.connection.status).toBe('active');
+      // The database's clock: a few seconds of margin.
+      expect(
+        new Date(gmail?.connection.connectedAt ?? 0).getTime(),
+      ).toBeGreaterThan(before - 5_000);
     });
 
     it('redirects instead of failing when a parameter is repeated', async () => {

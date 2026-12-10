@@ -61,6 +61,7 @@ erDiagram
     text service_id
     text access_token_enc
     text key_id
+    timestamptz connected_at "latest consent"
   }
   subscriptions {
     uuid id PK

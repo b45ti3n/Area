@@ -339,7 +339,7 @@ describe('ServicesService', () => {
           connection: {
             status: 'needs_reauth',
             accountLabel: 'me@example.com',
-            createdAt: connectedAt,
+            connectedAt,
           },
         },
         { serviceId: 'discord', connection: null },
@@ -375,6 +375,7 @@ describe('ServicesService', () => {
         accessExpiresAt: new Date(),
         status: 'active',
         createdAt: new Date(),
+        connectedAt: new Date(),
         ...overrides,
       };
     }
