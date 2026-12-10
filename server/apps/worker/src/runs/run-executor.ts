@@ -10,6 +10,7 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
+import { ConnectionTokens } from '@app/oauth';
 import { type ClaimedRun, RunQueue } from './run-queue.js';
 
 export interface RunExecutorOptions {
@@ -33,6 +34,7 @@ export class RunExecutor implements BeforeApplicationShutdown {
   constructor(
     private readonly queue: RunQueue,
     private readonly registry: ConnectorRegistry,
+    private readonly tokens: ConnectionTokens,
     @Inject(RUN_EXECUTOR_OPTIONS) private readonly options: RunExecutorOptions,
   ) {}
 
@@ -69,15 +71,18 @@ export class RunExecutor implements BeforeApplicationShutdown {
 
   /** Executes a claimed run and records it. Throws only when recording fails. */
   async execute(run: ClaimedRun): Promise<void> {
-    const stored = await this.queue.definitionOf(run.workflowId);
-    const definition = definitionSchema.safeParse(stored);
-    if (!definition.success) {
+    const workflow = await this.queue.workflowOf(run.workflowId);
+    const definition = definitionSchema.safeParse(workflow?.definition);
+    if (!workflow || !definition.success) {
       await this.queue.fail(run.id, 'The workflow definition is not valid');
       return;
     }
 
     const result = await executeWorkflow(definition.data, run.triggerPayload, {
       reactions: this.registry,
+      // The owner's connection: a disconnected service fails its node, with the reason.
+      accessToken: (serviceId) =>
+        this.tokens.getAccessToken(workflow.userId, serviceId),
       timeoutMs: this.options.nodeTimeoutMs ?? DEFAULT_NODE_TIMEOUT_MS,
       onNodeFinished: (node, seq) => this.queue.recordNode(run.id, seq, node),
     });

@@ -66,9 +66,9 @@ function registry(
           `The service ${serviceId} has no reaction ${reactionId}`,
         );
       }
-      return async (params) => {
+      return async (params, context) => {
         calls.push([reactionId, params]);
-        return handlers[reactionId](params);
+        return handlers[reactionId](params, context);
       };
     },
   };
@@ -82,6 +82,7 @@ function run(
   definition: WorkflowDefinition,
   reactions: ReactionLookup,
   extra: {
+    accessToken?: (serviceId: string) => Promise<string>;
     timeoutMs?: number;
     onNodeFinished?: (r: NodeResult, seq: number) => Promise<void>;
   } = {},
@@ -395,6 +396,77 @@ describe('executeWorkflow', () => {
         }),
       ).rejects.toThrow('database is gone');
       expect(reactions.calls).toHaveLength(1);
+    });
+  });
+
+  describe('access tokens', () => {
+    const usesToken: ReactionHandler = async (_params, context) => ({
+      token: await context.accessToken(),
+    });
+
+    it('gives a reaction the access token of its own service', async () => {
+      const asked: string[] = [];
+      const result = await run(
+        chain(reaction('a', {}, 'mail')),
+        registry({ mail: usesToken }),
+        {
+          accessToken: async (serviceId) => {
+            asked.push(serviceId);
+            return `token-of-${serviceId}`;
+          },
+        },
+      );
+
+      expect(result.status).toBe('succeeded');
+      expect(asked).toEqual(['test']);
+      expect(result.nodes[1].output).toEqual({ token: 'token-of-test' });
+    });
+
+    it('fails the node with the error of the token, and skips the rest', async () => {
+      const reactions = registry({ mail: usesToken, send: echo });
+      const result = await run(
+        chain(reaction('a', {}, 'mail'), reaction('b')),
+        reactions,
+        {
+          accessToken: () =>
+            Promise.reject(
+              new Error(
+                'The service test is not connected, or needs a new consent',
+              ),
+            ),
+        },
+      );
+
+      expect(result.error).toEqual({
+        nodeId: 'a',
+        message: 'The service test is not connected, or needs a new consent',
+      });
+      expect(statuses(result.nodes)).toEqual([
+        ['trigger', 'succeeded'],
+        ['a', 'failed'],
+        ['b', 'skipped'],
+      ]);
+    });
+
+    it('fails a reaction that asks for a token when none can be given', async () => {
+      const result = await run(
+        chain(reaction('a', {}, 'mail')),
+        registry({ mail: usesToken }),
+      );
+
+      expect(result.error?.message).toBe('No credentials for the service test');
+    });
+
+    it('does not ask for a token for reactions that need none', async () => {
+      const accessToken = vi.fn(async () => 'token');
+      await run(
+        chain(reaction('a', { content: 'x' })),
+        registry({ send: echo }),
+        {
+          accessToken,
+        },
+      );
+      expect(accessToken).not.toHaveBeenCalled();
     });
   });
 });

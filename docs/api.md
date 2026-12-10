@@ -521,7 +521,7 @@ A **subscription** means "I use this service in AREA" (`subscriptions`). A **con
 
 ### `GET /services`
 
-The user's state for **every** service of the catalogue. The clients join it with `/catalog` by `id`.
+The user's state for **every** service of the catalogue, in the catalogue's order. The clients join it with `/catalog` by `id`.
 
 ```json
 [
@@ -534,7 +534,8 @@ The user's state for **every** service of the catalogue. The clients join it wit
       "connectedAt": "2026-12-07T13:30:00Z"
     }
   },
-  { "id": "timer", "subscribed": false, "connection": null }
+  { "id": "timer", "subscribed": false, "connection": null },
+  { "id": "discord", "subscribed": false, "connection": null }
 ]
 ```
 
@@ -607,11 +608,11 @@ Error codes in the redirect: `access_denied`, `flow_expired`, `missing_scopes`, 
 
 ### `DELETE /services/{serviceId}/connection`
 
-Revokes the token at the provider when it offers a revocation endpoint, then deletes the connection. The subscription stays, with no connection.
+Deletes the connection, then revokes the token at the provider when it offers a revocation endpoint. Revoking is best effort: when the provider fails, the user is still disconnected (AREA no longer has the tokens). The subscription stays, with no connection.
 
 Always allowed, even if workflows use the service: a user who wants to cut AREA's access must be able to. Those workflows stay enabled but are **blocked** (see `blockedBy`, [section 8](#8-workflows)) until the service is connected again.
 
-`204`, or `404` if there was no connection.
+`204`, or `404` if there was no connection, or the service is unknown or needs none.
 
 ### `GET /services/{serviceId}/options/{optionsId}`
 

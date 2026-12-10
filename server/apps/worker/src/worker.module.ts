@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ConnectorsModule } from '@app/connectors';
 import { DatabaseModule } from '@app/database';
+import { OAuthModule } from '@app/oauth';
 import { ROOT_ENV_FILE } from '@app/shared';
 import { validateEnv, type WorkerEnv } from './config/env.js';
 import { RUN_EXECUTOR_OPTIONS, RunExecutor } from './runs/run-executor.js';
@@ -29,6 +30,7 @@ import { WorkerService } from './worker.service.js';
     }),
     ScheduleModule.forRoot(),
     ConnectorsModule,
+    OAuthModule,
   ],
   controllers: [WorkerController],
   providers: [

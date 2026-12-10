@@ -51,7 +51,7 @@ A pending run is a job: there is no other queue (no Redis), as decided in [ADR 0
 The executor loads the workflow's definition **as it is now** (an edit made after the run was queued applies to it), then runs it with `executeWorkflow` from `libs/engine`:
 
 1. The trigger node publishes the payload under `trigger`.
-2. Each REAction renders its `params` (`{{ … }}`, see [api.md, section 8](api.md#8-workflows)), calls its connector, and publishes its outputs under its node id.
+2. Each REAction renders its `params` (`{{ … }}`, see [api.md, section 8](api.md#8-workflows)), calls its connector, and publishes its outputs under its node id. A connector of an OAuth service (Gmail) asks for the access token of the **workflow's owner** (`ConnectionTokens` from `libs/oauth`, refreshed when needed). When the owner has disconnected the service, or it needs a new consent, the node fails with `The service gmail is not connected, or needs a new consent`.
 3. A condition evaluates to `{ result }` and the run follows its `then` or `else` edge.
 4. The first node that fails stops the run: the run is `failed`, with `error_node_id` and `error_message`. A REAction that takes longer than 30 seconds fails with `Timed out after 30s`. Only the error's message is kept.
 5. Every node that didn't run is `skipped`: the other branch, the nodes after a failure.
@@ -86,6 +86,8 @@ A worker that stops in the middle of a run (crash, deployment) leaves it `runnin
 | `DATABASE_URL` | (required) | The PostgreSQL database, shared with the API |
 | `WORKER_CONCURRENCY` | `4` | Runs one worker executes at the same time |
 | `WORKER_PORT` | `8082` | Port of the worker's HTTP endpoint (health check only) |
+| `TOKEN_ENCRYPTION_KEY` | (required) | Decrypts the tokens of connected services. The same value as the API's |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | (required) | Refreshes Google access tokens. The same values as the API's ([oauth.md](oauth.md#setting-up-google)) |
 
 ## Tests
 
@@ -98,3 +100,4 @@ A worker that stops in the middle of a run (crash, deployment) leaves it `runnin
 - `POST /workflows/{id}/test` and the `/runs` routes ([api.md, section 9](api.md#9-runs)).
 - Actions detected by webhooks.
 - Retries: a failed run stays `failed`.
+- Skipping blocked workflows: an enabled workflow whose service is not connected (`blockedBy`) still polls its trigger, and its runs fail at the node of that service.
