@@ -53,7 +53,8 @@ sequenceDiagram
 | `flow_expired` | Unknown or already used `state`, or more than 10 minutes since authorize |
 | `access_denied` | The user refused at Google |
 | `missing_scopes` | A required permission was unticked |
-| `provider_error` | Google refused the code or failed |
+| `provider_error` | Google refused the code, failed, could not be reached, or didn't answer within 10 seconds |
+| `internal_error` | Anything else (the database, a bug): the error is logged, the user still lands back on the client |
 
 ## Security
 
@@ -87,7 +88,7 @@ A Google access token lasts one hour. `ConnectionTokens.getAccessToken(userId, s
 | Token expired, or expiring within a minute | Refreshed with the refresh token; the new token is encrypted and stored with its expiry |
 | Google answers `invalid_grant` (access revoked by the user, refresh token expired) | Connection set to `needs_reauth`, `ConnectionRequiredError` |
 | Expired, and no refresh token stored | Connection set to `needs_reauth`, `ConnectionRequiredError` |
-| Any other Google failure | `ProviderUnavailableError` (`502 provider_error` in a route); the connection stays `active`, so a Google outage does not disconnect users |
+| Any other Google failure, including Google unreachable or not answering within 10 seconds | `ProviderUnavailableError` (`502 provider_error` in a route); the connection stays `active`, so a Google outage does not disconnect users |
 
 ## Disconnecting
 

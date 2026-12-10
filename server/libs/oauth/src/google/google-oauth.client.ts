@@ -60,11 +60,13 @@ export class GoogleOAuthClient implements OAuthProvider {
 
   /** The email address of the account the access token belongs to. */
   async fetchAccountLabel(accessToken: string): Promise<string> {
-    const response = await fetch(GOOGLE_OAUTH.userInfoUrl, {
+    const response = await this.send(GOOGLE_OAUTH.userInfoUrl, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     if (!response.ok) throw new OAuthProviderError(`http_${response.status}`);
-    const body = (await response.json()) as { email?: unknown };
+    const body = (await response.json().catch(() => ({}))) as {
+      email?: unknown;
+    };
     if (typeof body.email !== 'string') {
       throw new OAuthProviderError('no_email');
     }
@@ -72,7 +74,7 @@ export class GoogleOAuthClient implements OAuthProvider {
   }
 
   async revoke(token: string): Promise<void> {
-    const response = await fetch(GOOGLE_OAUTH.revokeUrl, {
+    const response = await this.send(GOOGLE_OAUTH.revokeUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ token }),
@@ -90,7 +92,7 @@ export class GoogleOAuthClient implements OAuthProvider {
   private async requestTokens(
     params: Record<string, string>,
   ): Promise<OAuthTokens> {
-    const response = await fetch(GOOGLE_OAUTH.tokenUrl, {
+    const response = await this.send(GOOGLE_OAUTH.tokenUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -119,5 +121,24 @@ export class GoogleOAuthClient implements OAuthProvider {
       expiresAt: new Date(Date.now() + expiresIn * 1000),
       scopes: typeof body.scope === 'string' ? body.scope.split(' ') : [],
     };
+  }
+
+  /**
+   * A request to Google. Not reaching Google, or no answer within `timeoutMs`, is an
+   * `OAuthProviderError` too: callers handle every failure of the provider the same way.
+   */
+  private async send(url: string, init: RequestInit): Promise<Response> {
+    try {
+      return await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(GOOGLE_OAUTH.timeoutMs),
+      });
+    } catch (error) {
+      throw new OAuthProviderError(
+        error instanceof Error && error.name === 'TimeoutError'
+          ? 'timeout'
+          : 'network_error',
+      );
+    }
   }
 }

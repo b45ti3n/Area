@@ -604,7 +604,7 @@ There is no Bearer token on this request: the user is the one stored in the `oau
 | Connected | `<web>/services?service=gmail&status=connected` | `area://services?service=gmail&status=connected` |
 | Failed | `<web>/services?service=gmail&error=<code>` | `area://services?service=gmail&error=<code>` |
 
-Error codes in the redirect: `access_denied`, `flow_expired`, `missing_scopes`, `provider_error`.
+Error codes in the redirect: `access_denied`, `flow_expired`, `missing_scopes`, `provider_error` (the provider refused, failed, or didn't answer within 10 seconds), `internal_error` (a bug on the server, logged). This route always redirects: it never answers with an error body, since the user is in a browser tab, not in a client.
 
 ### `DELETE /services/{serviceId}/connection`
 

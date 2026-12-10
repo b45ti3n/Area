@@ -251,6 +251,44 @@ describe('ServicesService', () => {
       ).resolves.toContain('error=provider_error');
       expect(connections.save).not.toHaveBeenCalled();
     });
+
+    describe('on an unexpected error', () => {
+      let logged: ReturnType<typeof vi.spyOn>;
+
+      beforeEach(() => {
+        logged = vi
+          .spyOn(Logger.prototype, 'error')
+          .mockImplementation(() => undefined);
+      });
+
+      afterEach(() => {
+        logged.mockRestore();
+      });
+
+      it('still redirects to the client, with internal_error, and logs it', async () => {
+        connections.save.mockRejectedValueOnce(new Error('database down'));
+        const state = await start('mobile');
+
+        const redirect = await services.callback('gmail', { code: 'c', state });
+
+        expect(redirect).toBe(
+          'area://services?service=gmail&error=internal_error',
+        );
+        expect(logged).toHaveBeenCalledWith(
+          expect.stringContaining('database down'),
+        );
+      });
+
+      it('redirects to the web client when the flow could not be read', async () => {
+        flows.consume.mockRejectedValueOnce(new Error('database down'));
+
+        await expect(
+          services.callback('gmail', { code: 'c', state: 'any' }),
+        ).resolves.toBe(
+          'http://web.test/services?service=gmail&error=internal_error',
+        );
+      });
+    });
   });
 
   describe('callback for another service', () => {

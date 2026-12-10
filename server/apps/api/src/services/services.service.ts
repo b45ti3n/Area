@@ -16,7 +16,10 @@ import { generateToken, hashToken } from '../common/cipher/tokens.js';
 import { ApiError } from '../common/errors/api-error.js';
 import type { Env } from '../config/env.validation.js';
 import { CatalogService } from '../modules/catalog/catalog.service.js';
-import { OAuthFlowsRepository } from './oauth-flows.repository.js';
+import {
+  type OAuthFlow,
+  OAuthFlowsRepository,
+} from './oauth-flows.repository.js';
 
 /** How long the user has to accept at the provider. */
 const FLOW_TTL_MS = 10 * 60 * 1000;
@@ -32,7 +35,11 @@ export interface CallbackQuery {
 
 /** Codes sent back to the client in the redirect, see docs/api.md. */
 type CallbackError =
-  'access_denied' | 'flow_expired' | 'missing_scopes' | 'provider_error';
+  | 'access_denied'
+  | 'flow_expired'
+  | 'missing_scopes'
+  | 'provider_error'
+  | 'internal_error';
 
 /** One entry of `GET /services`: the user's state for a service of the catalogue. */
 export interface UserServiceState {
@@ -147,17 +154,41 @@ export class ServicesService {
   /**
    * Finishes connecting the service when the provider sends the user back, and returns
    * where to redirect the user: the services page of the client that started, with the
-   * result.
+   * result. Never throws: the user is in a browser tab, and must land back on the client
+   * whatever happens.
    */
   async callback(serviceId: string, query: CallbackQuery): Promise<string> {
-    // 1. Find the flow by its state, and delete it: a state works only once.
-    const flow = query.state
-      ? await this.flows.consume(hashToken(query.state))
-      : undefined;
-    const client: OAuthClient = flow?.client === 'mobile' ? 'mobile' : 'web';
-    const fail = (error: CallbackError) =>
-      this.clientRedirect(client, serviceId, { error });
+    let client: OAuthClient = 'web';
+    try {
+      // 1. Find the flow by its state, and delete it: a state works only once.
+      const flow = query.state
+        ? await this.flows.consume(hashToken(query.state))
+        : undefined;
+      if (flow?.client === 'mobile') client = 'mobile';
 
+      const error = await this.connect(serviceId, query, flow);
+      return this.clientRedirect(
+        client,
+        serviceId,
+        error ? { error } : { status: 'connected' },
+      );
+    } catch (error) {
+      // A bug or the database: the details go to the log, never to the redirect.
+      this.logger.error(
+        `Connecting ${serviceId} failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
+      );
+      return this.clientRedirect(client, serviceId, {
+        error: 'internal_error',
+      });
+    }
+  }
+
+  /** Steps 2 to 7 of the callback. Returns the error to send back, if any. */
+  private async connect(
+    serviceId: string,
+    query: CallbackQuery,
+    flow: OAuthFlow | undefined,
+  ): Promise<CallbackError | undefined> {
     // 2. The flow must be for this service, at its provider, and still valid.
     const service = this.oauthServiceOf(serviceId);
     if (
@@ -169,12 +200,12 @@ export class ServicesService {
       !flow.codeVerifierEnc ||
       flow.expiresAt.getTime() < Date.now()
     ) {
-      return fail('flow_expired');
+      return 'flow_expired';
     }
     const { provider, scopes } = service;
 
     // 3. The user refused on the provider's page.
-    if (query.error || !query.code) return fail('access_denied');
+    if (query.error || !query.code) return 'access_denied';
 
     try {
       // 4. Trade the code and the PKCE verifier for tokens, server to server.
@@ -187,7 +218,7 @@ export class ServicesService {
 
       // 5. The user may have unticked some permissions the service needs.
       if (!scopes.every((scope) => tokens.scopes.includes(scope))) {
-        return fail('missing_scopes');
+        return 'missing_scopes';
       }
 
       // 6. A label to show which account is connected.
@@ -206,11 +237,11 @@ export class ServicesService {
         accessExpiresAt: tokens.expiresAt,
       });
     } catch (error) {
-      if (error instanceof OAuthProviderError) return fail('provider_error');
+      // The provider refused, failed, or couldn't be reached.
+      if (error instanceof OAuthProviderError) return 'provider_error';
       throw error;
     }
-
-    return this.clientRedirect(client, serviceId, { status: 'connected' });
+    return undefined;
   }
 
   /**
