@@ -90,6 +90,8 @@ A Google access token lasts one hour. `ConnectionTokens.getAccessToken(userId, s
 | Expired, and no refresh token stored | Connection set to `needs_reauth`, `ConnectionRequiredError` |
 | Any other Google failure, including Google unreachable or not answering within 10 seconds | `ProviderUnavailableError` (`502 provider_error` in a route); the connection stays `active`, so a Google outage does not disconnect users |
 
+Storing a refreshed token and setting `needs_reauth` only happen if the connection still holds the access token that was read. If the user connected again while Google was answering, the new consent stays as it is. The refreshed token is still used for that one call, but it isn't stored, and the old refresh token's `invalid_grant` doesn't disconnect the new consent. The stored `access_token_enc` serves as the version: AES-GCM with a random IV never gives the same value twice, so every consent and every refresh changes it.
+
 ## Disconnecting
 
 `DELETE /services/{serviceId}/connection` deletes the connection, then asks the provider to revoke the grant (the refresh token, or the access token when there is none; for Google, `POST https://oauth2.googleapis.com/revoke`). Revoking is best effort: when the provider fails, the failure is logged and the user is still disconnected, since AREA no longer has the tokens. The subscription stays, with no connection, and the workflows that use the service are blocked until it is connected again.

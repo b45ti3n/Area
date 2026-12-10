@@ -84,11 +84,12 @@ describe('ConnectionTokens', () => {
     );
 
     expect(google.refresh).toHaveBeenCalledWith('the-refresh');
-    const [id, saved] = repository.updateTokens.mock.calls[0] as [
-      string,
+    const [read, saved] = repository.updateTokens.mock.calls[0] as [
+      Connection,
       { accessTokenEnc: string; refreshTokenEnc: string | undefined },
     ];
-    expect(id).toBe('connection-1');
+    // The connection as read: the update is skipped if it changed since.
+    expect(read).toBe(connection);
     expect(saved.accessTokenEnc).not.toContain('new-access');
     expect(decrypt(saved.accessTokenEnc, key)).toBe('new-access');
     expect(saved.refreshTokenEnc).toBeUndefined();
@@ -107,7 +108,7 @@ describe('ConnectionTokens', () => {
     await expect(tokens.getAccessToken('user-1', 'gmail')).rejects.toThrow(
       new ConnectionRequiredError('gmail'),
     );
-    expect(repository.markNeedsReauth).toHaveBeenCalledWith('connection-1');
+    expect(repository.markNeedsReauth).toHaveBeenCalledWith(connection);
     expect(repository.updateTokens).not.toHaveBeenCalled();
   });
 
@@ -128,7 +129,7 @@ describe('ConnectionTokens', () => {
     await expect(
       tokens.getAccessToken('user-1', 'gmail'),
     ).rejects.toBeInstanceOf(ConnectionRequiredError);
-    expect(repository.markNeedsReauth).toHaveBeenCalledWith('connection-1');
+    expect(repository.markNeedsReauth).toHaveBeenCalledWith(connection);
     expect(google.refresh).not.toHaveBeenCalled();
   });
 

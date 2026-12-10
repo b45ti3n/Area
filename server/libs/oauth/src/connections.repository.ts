@@ -130,9 +130,13 @@ export class ConnectionsRepository {
     return connection;
   }
 
-  /** Stores the tokens of a refresh. Undefined keeps the refresh token already stored. */
+  /**
+   * Stores the tokens of a refresh, unless the connection changed since `read` (a new
+   * consent, or another refresh): those tokens are newer, so they stay. Undefined keeps the
+   * refresh token already stored.
+   */
   async updateTokens(
-    id: string,
+    read: ConnectionVersion,
     tokens: {
       accessTokenEnc: string;
       refreshTokenEnc: string | undefined;
@@ -149,14 +153,31 @@ export class ConnectionsRepository {
         keyId: tokens.keyId,
         accessExpiresAt: tokens.accessExpiresAt,
       })
-      .where(eq(connections.id, id));
+      .where(unchangedSince(read));
   }
 
-  /** The provider no longer accepts the tokens: the user has to connect the service again. */
-  async markNeedsReauth(id: string): Promise<void> {
+  /**
+   * The provider no longer accepts the tokens of `read`: the user has to connect the service
+   * again. Does nothing if the connection changed since: the user may have just reconnected.
+   */
+  async markNeedsReauth(read: ConnectionVersion): Promise<void> {
     await this.db
       .update(connections)
       .set({ status: 'needs_reauth' })
-      .where(eq(connections.id, id));
+      .where(unchangedSince(read));
   }
+}
+
+/**
+ * A connection as it was read. Every consent and every refresh stores a new
+ * `accessTokenEnc` (AES-GCM, random IV: never twice the same), so it tells whether the
+ * connection changed since.
+ */
+export type ConnectionVersion = Pick<Connection, 'id' | 'accessTokenEnc'>;
+
+function unchangedSince(read: ConnectionVersion) {
+  return and(
+    eq(connections.id, read.id),
+    eq(connections.accessTokenEnc, read.accessTokenEnc),
+  );
 }
