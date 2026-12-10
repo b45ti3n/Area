@@ -113,6 +113,10 @@ PostgreSQL reads `POSTGRES_PASSWORD` only the first time it starts, when the vol
 
 Changing the schema is explained in [docs/data-model.md](docs/data-model.md#changing-the-schema).
 
+### Connecting Gmail
+
+The server needs a Google OAuth client and a key to encrypt the users' tokens. Set `TOKEN_ENCRYPTION_KEY` (`openssl rand -base64 32`), `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`: without them it does not start. Ask the team for the Google client, or create one as explained in [docs/oauth.md](docs/oauth.md#setting-up-google).
+
 ### Emails in development
 
 Docker Compose also starts [Mailpit](https://mailpit.axllent.org), which catches every email the server sends (`SMTP_URL=smtp://localhost:1025` in `.env`). Read them at http://localhost:8025, for example to follow the confirmation link after registering.
@@ -144,6 +148,7 @@ TODO: the features selected from the catalogue, with the owner of each one and w
 | Workflow model and failure semantics | How workflows run and what happens when they fail | TODO |
 | [Data model](docs/data-model.md) | Tables, relations, design and security choices, how external identities are linked to local users, how to change the schema | Available |
 | [Connectors](docs/connectors.md) | Connector contract, lifecycle, rules, existing connectors, how to add one | Available |
+| [OAuth2 connections](docs/oauth.md) | Connecting a service with OAuth2, token encryption, token refresh, Google setup | Available |
 | `HOWTOCONTRIBUTE.md` | How to add a Service, an Action, a REAction or a workflow node | TODO |
 | Accessibility audit report | Method, tools, screens, findings (WCAG AA) | TODO |
 

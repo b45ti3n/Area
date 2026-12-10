@@ -11,6 +11,7 @@ import { type Env, validateEnv } from './config/env.validation.js';
 import { AppMailModule } from './modules/mail/mail.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { WorkflowsModule } from './modules/workflows/workflows.module.js';
+import { ServicesModule } from './services/services.module.js';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { WorkflowsModule } from './modules/workflows/workflows.module.js';
     UsersModule,
     CatalogModule,
     WorkflowsModule,
+    ServicesModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: SchemaValidationPipe },
