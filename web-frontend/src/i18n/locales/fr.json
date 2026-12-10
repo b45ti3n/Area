@@ -12,7 +12,6 @@
   },
   "auth": {
     "logout": "Se déconnecter",
-    "standInNotice": "Provisoire : le serveur n'est pas encore prêt, donc n'importe quel e-mail et mot de passe vous connectent, et les autres fonctions de connexion ne sont pas disponibles.",
     "login": {
       "title": "Connexion",
       "email": "E-mail",

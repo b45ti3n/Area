@@ -12,7 +12,6 @@
   },
   "auth": {
     "logout": "Log out",
-    "standInNotice": "Temporary: the server is not ready yet, so any email and password sign you in, and the other sign-in features are not available.",
     "login": {
       "title": "Sign in",
       "email": "Email",

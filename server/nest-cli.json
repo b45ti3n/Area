@@ -46,6 +46,15 @@
         "tsConfigPath": "libs/shared/tsconfig.lib.json"
       }
     },
+    "templating": {
+      "type": "library",
+      "root": "libs/templating",
+      "entryFile": "index",
+      "sourceRoot": "libs/templating/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/templating/tsconfig.lib.json"
+      }
+    },
     "worker": {
       "type": "application",
       "root": "apps/worker",

@@ -1,12 +1,12 @@
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
-import { ApiModule } from './api.module.js';
+import { AppModule } from './app.module.js';
 import { configureApp } from './app.setup.js';
-import type { Env } from './config/env.js';
+import type { Env } from './config/env.validation.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(ApiModule);
+  const app = await NestFactory.create(AppModule);
   configureApp(app);
   app.enableShutdownHooks();
 
@@ -23,7 +23,7 @@ async function bootstrap() {
   });
 
   await app.listen(
-    app.get(ConfigService<Env, true>).get('PORT', { infer: true }),
+    app.get(ConfigService<Env, true>).get('API_PORT', { infer: true }),
   );
 }
 await bootstrap();

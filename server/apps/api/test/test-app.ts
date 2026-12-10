@@ -8,7 +8,7 @@ import {
 import { Test } from '@nestjs/testing';
 import pg from 'pg';
 import type { App } from 'supertest/types.js';
-import { ApiModule } from '../src/api.module.js';
+import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 
 export interface TestApp {
@@ -25,7 +25,7 @@ export interface TestApp {
 
 export async function createTestApp(): Promise<TestApp> {
   const mailbox = new InMemoryMailTransport();
-  const moduleRef = await Test.createTestingModule({ imports: [ApiModule] })
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(MailTransport)
     .useValue(mailbox)
     .compile();

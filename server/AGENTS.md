@@ -25,7 +25,7 @@ A route handler can return a web `Response`, a `ReadableStream` or an async gene
 
 Nest's packages are ESM only, and this project is ESM too: relative imports end in `.js`, `__dirname` doesn't exist (use `import.meta.dirname`), and tests run on Vitest, so mocks are `vi.fn()`, not `jest.fn()`.
 
-In this project, `src/main.ts` creates the app and listens on `PORT` (3000 by default), `src/app.module.ts` is the root module that imports the others, and `AppController` and `AppService` are samples. Unit tests sit beside the code as `*.spec.ts` and the e2e test is in `test/`; Vitest runs them (`npm test`, `npm run test:e2e`).
+In this project, `apps/api/src/main.ts` creates the API and listens on `API_PORT` (8080 by default), `apps/worker/src/main.ts` the worker on `WORKER_PORT` (8082). Both read the environment only through `ConfigService`, validated by a Zod schema (`apps/api/src/config/env.validation.ts`, `apps/worker/src/config/env.ts`; helpers in `libs/shared`): they load the repository's root `.env` (`ROOT_ENV_FILE`, relative to `server/`). A new variable goes in that schema and in the root `.env.example`, plus `docker-compose.yml` if the containers need it. In the API, `src/app.module.ts` is the root module that imports the others; cross-cutting code (decorators, filters, pipes, interfaces) lives in `src/common/`, and each feature is a folder under `src/modules/`, with its request schemas in `dto/`. Unit tests sit beside the code as `*.spec.ts` and the e2e test is in `test/`; Vitest runs them (`npm test`, `npm run test:e2e`).
 
 When a task says how to test, follow it. When it says nothing, cover the behaviour you change with focused tests rather than adding broad e2e suites.
 

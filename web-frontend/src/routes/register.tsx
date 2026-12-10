@@ -30,7 +30,7 @@ function RegisterPage() {
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
 
   const passwordProblem = (value: string) => {
-    if (!value) return null; // "required" covers it
+    if (!value) return null;
     if (value.length < PASSWORD_MIN)
       return t('errors.fields.passwordTooShort', { min: PASSWORD_MIN });
     if (value.length > PASSWORD_MAX)
