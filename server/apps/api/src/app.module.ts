@@ -3,7 +3,8 @@ import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { DatabaseModule } from '@app/database';
-import { ROOT_ENV_FILE } from '@app/shared';
+import { loggerParams, ROOT_ENV_FILE } from '@app/shared';
+import { LoggerModule } from 'nestjs-pino';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter.js';
 import { SchemaValidationPipe } from './common/pipes/schema-validation.pipe.js';
@@ -21,6 +22,11 @@ import { ServicesModule } from './services/services.module.js';
       // ${VAR} in a value is replaced by VAR: DATABASE_URL is built from POSTGRES_*.
       expandVariables: true,
       validate: validateEnv,
+    }),
+    LoggerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) =>
+        loggerParams(config.get('NODE_ENV', { infer: true })),
     }),
     DatabaseModule.forRootAsync({
       inject: [ConfigService],
