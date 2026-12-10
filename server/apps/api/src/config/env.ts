@@ -20,6 +20,11 @@ const envSchema = z
     GOOGLE_CLIENT_ID: z.string().min(1),
     /** Secret of that OAuth client. */
     GOOGLE_CLIENT_SECRET: z.string().min(1),
+    /** Public origin of this API, used in the OAuth redirect URIs given to providers. */
+    API_URL: z
+      .url()
+      .default('http://localhost:3000')
+      .transform((url) => url.replace(/\/+$/, '')),
     /** Origin of the web client, used in the links sent by email. */
     WEB_URL: z.url().transform((url) => url.replace(/\/+$/, '')),
     MAIL_FROM: z.string().min(1),
