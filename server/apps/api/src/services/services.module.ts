@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConnectionTokens } from './connection-tokens.js';
 import { ConnectionsRepository } from './connections.repository.js';
 import { GoogleOAuthClient } from './google-oauth.client.js';
 import { OAuthFlowsRepository } from './oauth-flows.repository.js';
@@ -12,6 +13,8 @@ import { ServicesService } from './services.service.js';
     OAuthFlowsRepository,
     ConnectionsRepository,
     GoogleOAuthClient,
+    ConnectionTokens,
   ],
+  exports: [ConnectionTokens],
 })
 export class ServicesModule {}

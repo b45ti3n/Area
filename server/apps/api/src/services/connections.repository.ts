@@ -6,7 +6,9 @@ import {
   type Database,
   subscriptions,
 } from '@app/database';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
+
+export type Connection = typeof connections.$inferSelect;
 
 export interface SaveConnectionInput {
   userId: string;
@@ -58,5 +60,52 @@ export class ConnectionsRepository {
           set: { connectionId: connection.id },
         });
     });
+  }
+
+  /** The user's connection to the service, if there is one. */
+  async find(
+    userId: string,
+    serviceId: string,
+  ): Promise<Connection | undefined> {
+    const [connection] = await this.db
+      .select()
+      .from(connections)
+      .where(
+        and(
+          eq(connections.userId, userId),
+          eq(connections.serviceId, serviceId),
+        ),
+      );
+    return connection;
+  }
+
+  /** Stores the tokens of a refresh. Undefined keeps the refresh token already stored. */
+  async updateTokens(
+    id: string,
+    tokens: {
+      accessTokenEnc: string;
+      refreshTokenEnc: string | undefined;
+      keyId: string;
+      accessExpiresAt: Date;
+    },
+  ): Promise<void> {
+    await this.db
+      .update(connections)
+      .set({
+        accessTokenEnc: tokens.accessTokenEnc,
+        refreshTokenEnc:
+          tokens.refreshTokenEnc ?? sql`${connections.refreshTokenEnc}`,
+        keyId: tokens.keyId,
+        accessExpiresAt: tokens.accessExpiresAt,
+      })
+      .where(eq(connections.id, id));
+  }
+
+  /** The provider no longer accepts the tokens: the user has to connect the service again. */
+  async markNeedsReauth(id: string): Promise<void> {
+    await this.db
+      .update(connections)
+      .set({ status: 'needs_reauth' })
+      .where(eq(connections.id, id));
   }
 }

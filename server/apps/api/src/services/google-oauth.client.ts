@@ -45,6 +45,14 @@ export class GoogleOAuthClient {
     });
   }
 
+  /** Gets a new access token with the refresh token. `invalid_grant` means access was lost. */
+  refresh(refreshToken: string): Promise<GoogleTokens> {
+    return this.requestTokens({
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+    });
+  }
+
   /** The email address of the account the access token belongs to. */
   async fetchEmail(accessToken: string): Promise<string> {
     const response = await fetch(GOOGLE_OAUTH.userInfoUrl, {
