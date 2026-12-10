@@ -75,9 +75,13 @@ The cursor starts afresh (the row is deleted) when the trigger changes (`PUT`) a
 
 The Actions and their cursors are described in [connectors.md](connectors.md#timer).
 
+## Stopping
+
+On `SIGTERM` or `SIGINT`, the worker stops claiming runs at once, lets the runs it already claimed finish, then closes its database connection. Runs still `pending` stay for the next worker. A run can take up to 25 minutes (50 nodes of 30 seconds), so give the container enough time to stop (`stop_grace_period`) or expect the sweeper to fail what was cut off.
+
 ## Stuck runs
 
-A worker that stops in the middle of a run (crash, deployment) leaves it `running`. Once a minute, any run `running` for more than 30 minutes is marked `failed` with `Worker stopped during the run`. 30 minutes is above the longest possible run (50 nodes of 30 seconds). A run the sweeper failed stays failed, even if its worker finishes it after all.
+A worker that stops in the middle of a run (crash, deployment, or a shutdown cut short) leaves it `running`. Once a minute, any run `running` for more than 30 minutes is marked `failed` with `Worker stopped during the run`. 30 minutes is above the longest possible run (50 nodes of 30 seconds). A run the sweeper failed stays failed, even if its worker finishes it after all.
 
 ## Configuration
 

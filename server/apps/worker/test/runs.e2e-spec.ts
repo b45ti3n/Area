@@ -1,3 +1,6 @@
+import { ConnectorRegistry } from '@app/connectors';
+import { ConnectionTokens } from '@app/oauth';
+import { RunExecutor } from '../src/runs/run-executor.js';
 import { STALE_RUN_MESSAGE } from '../src/runs/run-queue.js';
 import {
   createTestWorker,
@@ -369,6 +372,75 @@ describe('Runs (e2e)', () => {
 
       const { rows } = await w.db.query(`SELECT DISTINCT status FROM runs`);
       expect(rows).toEqual([{ status: 'succeeded' }]);
+    });
+  });
+
+  describe('shutting down', () => {
+    /** A fresh executor: once shut down, one never claims again. */
+    const newExecutor = () =>
+      new RunExecutor(
+        w.queue,
+        w.module.get(ConnectorRegistry),
+        w.module.get(ConnectionTokens),
+        { concurrency: 2 },
+      );
+
+    /** Discord answers once `release` is called. */
+    function holdDiscord() {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      fetchMock.mockImplementation(async () => {
+        await gate;
+        return Response.json({ id: '1' });
+      });
+      return release;
+    }
+
+    it('claims no run once shutdown has begun, and lets the one in progress finish', async () => {
+      const release = holdDiscord();
+      const executor = newExecutor();
+      const workflowId = await w.workflow(definition);
+      const running = await w.pendingRun(workflowId, FRIDAY);
+      expect(await executor.claimAvailable()).toBe(1);
+
+      const shutdown = executor.beforeApplicationShutdown();
+      const pending = await w.pendingRun(workflowId, FRIDAY);
+      // The scheduler's interval still fires: there is room for one more run.
+      expect(await executor.claimAvailable()).toBe(0);
+      release();
+      await shutdown;
+
+      expect((await runRow(running)).status).toBe('succeeded');
+      expect((await runRow(pending)).status).toBe('pending');
+    });
+
+    it('waits for the run of a claim going on when shutdown begins, and claims no other', async () => {
+      holdDiscord()();
+      const executor = newExecutor();
+      const workflowId = await w.workflow(definition);
+      const first = await w.pendingRun(workflowId, FRIDAY);
+      const second = await w.pendingRun(workflowId, FRIDAY);
+      let releaseClaim!: () => void;
+      const claimGate = new Promise<void>(
+        (resolve) => (releaseClaim = resolve),
+      );
+      const claim = w.queue.claim.bind(w.queue);
+      const claimSpy = vi
+        .spyOn(w.queue, 'claim')
+        .mockImplementationOnce(async () => {
+          await claimGate;
+          return claim();
+        });
+
+      const claiming = executor.claimAvailable();
+      const shutdown = executor.beforeApplicationShutdown();
+      releaseClaim();
+      await shutdown;
+      claimSpy.mockRestore();
+
+      expect(await claiming).toBe(1);
+      expect((await runRow(first)).status).toBe('succeeded');
+      expect((await runRow(second)).status).toBe('pending');
     });
   });
 
