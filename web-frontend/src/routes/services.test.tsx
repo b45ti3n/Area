@@ -173,7 +173,7 @@ describe('services page', () => {
     );
   });
 
-  it('says when the server cannot tell the connections yet', async () => {
+  it('offers only Connect when the server cannot tell the connections yet', async () => {
     renderApp('/services', {
       loggedIn: true,
       services: {
@@ -187,7 +187,12 @@ describe('services page', () => {
       await screen.findByText(/Your connections can't be shown yet/),
     ).toBeInTheDocument();
     expect(
-      within(await card('Gmail')).queryByRole('button'),
+      within(await card('Gmail'))
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Connect Gmail']);
+    expect(
+      within(await card('Timer')).queryByRole('button'),
     ).not.toBeInTheDocument();
   });
 

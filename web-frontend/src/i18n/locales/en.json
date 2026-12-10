@@ -65,7 +65,7 @@
     "empty": "No services are available yet.",
     "loadFailed": "We couldn't load the services.",
     "retry": "Try again",
-    "statesUnavailable": "Your connections can't be shown yet: the server doesn't support it.",
+    "statesUnavailable": "Your connections can't be shown yet: the server doesn't support it. You can still connect a service.",
     "actions_one": "{{count}} trigger",
     "actions_other": "{{count}} triggers",
     "reactions_one": "{{count}} reaction",

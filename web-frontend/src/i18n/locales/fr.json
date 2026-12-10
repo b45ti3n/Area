@@ -65,7 +65,7 @@
     "empty": "Aucun service n'est encore disponible.",
     "loadFailed": "Impossible de charger les services.",
     "retry": "Réessayer",
-    "statesUnavailable": "Vos connexions ne peuvent pas encore être affichées : le serveur ne le permet pas.",
+    "statesUnavailable": "Vos connexions ne peuvent pas encore être affichées : le serveur ne le permet pas. Vous pouvez quand même connecter un service.",
     "actions_one": "{{count}} déclencheur",
     "actions_other": "{{count}} déclencheurs",
     "reactions_one": "{{count}} réaction",

@@ -20,7 +20,8 @@ const badgeTone: Record<Badge['tone'], string> = {
  * remove it (services without an account).
  *
  * @param service The service, from the catalogue.
- * @param state The user's state for it; null when the server can't tell yet.
+ * @param state The user's state for it; null when the server can't tell yet,
+ * in which case only Connect is offered.
  * @param api The services API to call.
  * @param onChanged Called after a change, to reload the states.
  */
@@ -124,6 +125,14 @@ export function ServiceCard({
       )}
 
       {error && <FormAlert>{error}</FormAlert>}
+
+      {!state && usesAccount && (
+        <div className="mt-auto flex flex-wrap gap-2 pt-1">
+          <Button isDisabled={busy} onPress={connect}>
+            {t('services.connect', { service: service.name })}
+          </Button>
+        </div>
+      )}
 
       {state && (
         <div className="mt-auto flex flex-wrap gap-2 pt-1">
