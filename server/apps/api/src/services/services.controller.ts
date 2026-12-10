@@ -15,9 +15,9 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import type { AuthenticatedUser } from '../auth/guard/authenticated-request.js';
-import { CurrentUser } from '../auth/guard/current-user.decorator.js';
-import { Public } from '../auth/guard/public.decorator.js';
+import type { AuthenticatedUser } from '../common/interfaces/authenticated-request.interface.js';
+import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+import { Public } from '../common/decorators/public.decorator.js';
 import { type AuthorizeInput, authorizeSchema } from './services.schemas.js';
 import { type CallbackQuery, ServicesService } from './services.service.js';
 

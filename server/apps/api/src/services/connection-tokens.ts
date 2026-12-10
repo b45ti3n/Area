@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ApiError } from '../common/api-error.js';
+import { ApiError } from '../common/errors/api-error.js';
 import { decrypt, encrypt, TOKEN_KEY_ID } from '../common/token-cipher.js';
-import type { Env } from '../config/env.js';
+import type { Env } from '../config/env.validation.js';
 import { ConnectionsRepository } from './connections.repository.js';
 import { GoogleOAuthClient, GoogleOAuthError } from './google/google-oauth.client.js';
 

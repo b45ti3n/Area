@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
-import type { Env } from '../config/env.js';
+import type { Env } from '../config/env.validation.js';
 
 /** A ConfigService for unit tests, with a random encryption key. */
 export function testConfig(): ConfigService<Env, true> {

@@ -1,6 +1,6 @@
-import { ApiError } from '../common/api-error.js';
+import { ApiError } from '../common/errors/api-error.js';
 import { decrypt, encrypt } from '../common/token-cipher.js';
-import type { Env } from '../config/env.js';
+import type { Env } from '../config/env.validation.js';
 import { ConnectionTokens } from './connection-tokens.js';
 import type {
   Connection,

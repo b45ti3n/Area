@@ -1,6 +1,6 @@
-import { hashToken } from '../auth/crypto/tokens.js';
+import { hashToken } from '../common/cipher/tokens.js';
 import { decrypt } from '../common/token-cipher.js';
-import type { Env } from '../config/env.js';
+import type { Env } from '../config/env.validation.js';
 import type { ConnectionsRepository } from './connections.repository.js';
 import {
   type GoogleOAuthClient,
