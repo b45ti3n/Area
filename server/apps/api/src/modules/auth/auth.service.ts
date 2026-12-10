@@ -17,15 +17,21 @@ import type { LoginInput } from './dto/login.dto.js';
 import type { RegisterInput } from './dto/register.dto.js';
 import { EmailVerificationTokensRepository } from './repositories/email-verification-tokens.repository.js';
 import { PasswordHasher } from '../../common/cipher/password-hasher.js';
-import { RefreshTokensRepository } from './repositories/refresh-tokens.repository.js';
+import {
+  type Client,
+  RefreshTokensRepository,
+} from './repositories/refresh-tokens.repository.js';
 import { generateToken, hashToken } from '../../common/cipher/tokens.js';
 import type { AccessTokenPayload } from '../../common/interfaces/jwt-payload.interface.js';
 
 export interface SignedIn {
   accessToken: string;
+  /** Lifetime of the access token, in seconds. */
   expiresIn: number;
   refreshToken: string;
   refreshTokenExpiresAt: Date;
+  /** Where the refresh token goes: a cookie for `web`, the body for `mobile`. */
+  client: Client;
 }
 
 @Injectable()
@@ -136,24 +142,65 @@ export class AuthService {
       );
     }
 
-    const payload: AccessTokenPayload = { sub: account.id };
-    const accessToken = await this.jwt.signAsync(payload);
-
-    const refreshToken = generateToken();
-    const refreshTokenExpiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
+    // A sign-in starts a new family: the device's chain of refresh tokens.
+    const refresh = this.newRefreshToken();
     await this.refreshTokens.create({
       userId: account.id,
       familyId: randomUUID(),
-      tokenHash: hashToken(refreshToken),
+      tokenHash: refresh.hash,
       client,
-      expiresAt: refreshTokenExpiresAt,
+      expiresAt: refresh.expiresAt,
     });
+    return this.signedIn(account.id, client, refresh);
+  }
 
+  /**
+   * Exchanges a refresh token for a new access token and a new refresh token, of the same
+   * family; the old one stops working. A token presented again after it was exchanged has
+   * been copied: its whole family is revoked, and the user signs in again on that device.
+   */
+  async refresh(refreshToken: string | undefined): Promise<SignedIn> {
+    if (!refreshToken) throw invalidRefreshToken();
+    const next = this.newRefreshToken();
+    const result = await this.refreshTokens.rotate(hashToken(refreshToken), {
+      tokenHash: next.hash,
+      expiresAt: next.expiresAt,
+    });
+    if (result.status === 'reused') {
+      this.logger.warn(
+        `A replaced refresh token of user ${result.userId} was used again: its family is revoked`,
+      );
+    }
+    if (result.status !== 'rotated') throw invalidRefreshToken();
+    return this.signedIn(result.userId, result.client, next);
+  }
+
+  /** Revokes the refresh token. Says nothing when it was unknown or already invalid. */
+  async logout(refreshToken: string | undefined): Promise<void> {
+    if (refreshToken) await this.refreshTokens.revoke(hashToken(refreshToken));
+  }
+
+  private async signedIn(
+    userId: string,
+    client: Client,
+    refresh: { token: string; expiresAt: Date },
+  ): Promise<SignedIn> {
+    const payload: AccessTokenPayload = { sub: userId };
     return {
-      accessToken,
+      accessToken: await this.jwt.signAsync(payload),
       expiresIn: ACCESS_TOKEN_TTL_SECONDS,
-      refreshToken,
-      refreshTokenExpiresAt,
+      refreshToken: refresh.token,
+      refreshTokenExpiresAt: refresh.expiresAt,
+      client,
+    };
+  }
+
+  private newRefreshToken() {
+    const token = generateToken();
+    return {
+      token,
+      hash: hashToken(token),
+      expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
     };
   }
 
@@ -194,4 +241,12 @@ export class AuthService {
       );
     });
   }
+}
+
+function invalidRefreshToken(): ApiError {
+  return new ApiError(
+    401,
+    'invalid_refresh_token',
+    'Unknown, expired, revoked or reused refresh token',
+  );
 }

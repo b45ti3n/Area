@@ -256,9 +256,11 @@ Sends a link to `<web>/reset-password?token=…`, valid 30 minutes, single use. 
 - Web: no body, the cookie is sent automatically.
 - Mobile: `{ "refreshToken": "…" }`.
 
-Returns the same body as `/auth/login`, with a new refresh token. The old one is marked `revoked_at` and points to the new one (`replaced_by`).
+Returns the same body as `/auth/login`, with a new refresh token. The old one is marked `revoked_at` and points to the new one (`replaced_by`). The new token goes where the first one of its family went, decided by the `client` stored at sign-in: the cookie for `web`, the body for `mobile`. A new token is valid 30 days from the refresh.
 
 If a refresh token that was **already replaced** is presented, it has been stolen: every token of its `family_id` is revoked and the user must sign in again on every device of that family.
+
+**Never refresh twice at the same time with the same token.** The second request finds the token already replaced, exactly as a thief would, and signs the user out. A web client with several tabs shares one refresh between them (for example a lock with the Web Locks API, `navigator.locks.request('area-refresh', …)`), and refreshes only when the access token expires or a request answers `401 unauthenticated`.
 
 | Status | `code` | When |
 |---|---|---|
@@ -267,7 +269,7 @@ If a refresh token that was **already replaced** is presented, it has been stole
 
 ### `POST /auth/logout` — Refresh token
 
-Same input as `/auth/refresh`. Revokes the refresh token and, on web, clears the cookie. Always `204`, even if the token was already invalid.
+Same input as `/auth/refresh`. Revokes the refresh token and, when the request carried the cookie, clears it. Always `204`, even if the token was already invalid. The access token stays valid until it expires (15 minutes at most): the client forgets it.
 
 ## 4. OIDC sign-in
 
