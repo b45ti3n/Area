@@ -49,7 +49,7 @@ A path, parameter or body the server does not declare is a type error. When the 
 API changes, regenerate and commit the result:
 
 ```sh
-pnpm api:generate                                    # from http://localhost:3000/api/docs-json
+pnpm api:generate                                    # from http://localhost:8080/api/docs-json
 OPENAPI_URL=./openapi.json pnpm api:generate         # or from another URL or a file
 ```
 
@@ -144,9 +144,10 @@ service is hard-coded: a new one in the server's catalogue shows up on its own.
   router context like the session, so tests swap it for a fake
   (`src/test/fakeServicesApi.ts`).
 
-The server has `GET /catalog` but not the `/services` routes yet. Until it does, the
-page lists the catalogue, says the connections can't be shown yet, and hides the
-buttons.
+The server has `GET /catalog` and the connection routes (authorize and callback), but
+not `GET /services` or the subscription and disconnection routes yet. Until it does,
+the page lists the catalogue, says the connections can't be shown yet, and offers only
+**Connect** on OAuth 2.0 services.
 
 ### API errors
 
@@ -169,24 +170,20 @@ The configuration is in the repository's root `.env` (from the root `.env.exampl
 shared with Docker Compose and the server. Vite reads it from there (`envDir` in
 `vite.config.ts`), so there is no `.env` in `web-frontend/`.
 
-| Variable            | Default                 | Meaning                                               |
-| ------------------- | ----------------------- | ----------------------------------------------------- |
-| `VITE_API_BASE_URL` | `http://localhost:8080` | URL the browser uses to reach the application server. |
-| `WEB_PORT`          | `8081`                  | Port of `pnpm dev` and `pnpm preview`.                |
+| Variable            | Default                        | Meaning                                |
+| ------------------- | ------------------------------ | -------------------------------------- |
+| `VITE_API_BASE_URL` | `http://localhost:8080/api/v1` | URL the browser uses to reach the API. |
+| `WEB_PORT`          | `8081`                         | Port of `pnpm dev` and `pnpm preview`. |
 
 Read it through `config.apiBaseUrl` (`src/config.ts`), never through `import.meta.env` directly.
 
-The API is served from the **same origin** as the web client (docs/api.md, "Base URL"):
-no CORS, and the refresh cookie can be `SameSite=Strict`. In development, `pnpm dev`
-and `pnpm preview` forward `/api` to the server:
-
-| Variable           | Default                 | Meaning                                        |
-| ------------------ | ----------------------- | ---------------------------------------------- |
-| `API_PROXY_TARGET` | `http://localhost:3000` | Where the dev server forwards `/api` requests. |
+The API runs on its own origin (docs/api.md, "Base URL"). The browser sends the
+refresh cookie with `credentials: 'include'`, and the server allows only `WEB_URL` in
+CORS: `WEB_URL` must be the address you open the web client at.
 
 To try sign-in locally, start Postgres and Mailpit (`docker compose up -d postgres
-mailpit` from the root), run the server (see `server/README.md`), then `pnpm dev`. The
-confirmation emails land in Mailpit, at http://localhost:8025.
+mailpit` from the root), run the server on port 8080 (see `server/README.md`), then
+`pnpm dev`. The confirmation emails land in Mailpit, at http://localhost:8025.
 
 Vite inlines `VITE_*` variables **at build time**, so they end up in the public bundle:
 never put a secret in them. The other variables of the root `.env` (secrets included)
@@ -201,13 +198,10 @@ From the repository root:
 docker compose up --build web        # http://localhost:8081
 ```
 
-| Variable            | Default                 | Meaning                                   |
-| ------------------- | ----------------------- | ----------------------------------------- |
-| `VITE_API_BASE_URL` | `http://localhost:8080` | Passed as a build argument to the image.  |
-| `WEB_PORT`          | `8081`                  | Host port mapped to the container's 8081. |
-
-The image does not forward `/api` to the server yet, so sign-in only works with
-`pnpm dev` or `pnpm preview` for now.
+| Variable            | Default                        | Meaning                                   |
+| ------------------- | ------------------------------ | ----------------------------------------- |
+| `VITE_API_BASE_URL` | `http://localhost:8080/api/v1` | Passed as a build argument to the image.  |
+| `WEB_PORT`          | `8081`                         | Host port mapped to the container's 8081. |
 
 The image is multi-stage: Node 24 builds the bundle, then an unprivileged nginx
 (`nginx.conf`) serves it. Unknown paths fall back to `index.html` for client-side
