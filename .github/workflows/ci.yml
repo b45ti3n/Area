@@ -14,7 +14,6 @@ permissions:
   contents: read
 
 jobs:
-  # 1A. Fast Gate: Commitlint (Validates PR Title on Pull Requests)
   commitlint:
     name: Commitlint
     if: github.event_name == 'pull_request' &&
@@ -29,29 +28,92 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # 1B. Fast Gate: Code Linter (Runs in parallel with Commitlint)
-  linter:
-    name: Linter
+  lint-build-test:
+    name: Lint, build & test (${{ matrix.project }})
     if: github.repository == 'b45ti3n/Area'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: server
+            node-version: '24'
+          - project: web-frontend
+            node-version: '24'
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
     steps:
-      - name: No-op
-        run: true
-      # TODO: run code linter
+    - name: Checkout repository
+      uses: actions/checkout@v4
 
-  # 2. Verification: Test Suite (Gated by Linter & Commitlint)
-  test-suite:
-    name: Test Suite
-    needs: [linter, commitlint]
-    if: |
-      always() &&
-      github.repository == 'b45ti3n/Area' &&
-      needs.linter.result == 'success' &&
-      (needs.commitlint.result == 'success' || needs.commitlint.result == 'skipped')
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v4
+      with:
+        package_json_file: ${{ matrix.project }}/package.json
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'pnpm'
+        cache-dependency-path: ${{ matrix.project }}/pnpm-lock.yaml
+
+    - name: Install dependencies
+      run: pnpm install --frozen-lockfile
+
+    - name: Lint
+      run: pnpm run lint
+
+    - name: Build
+      run: pnpm run build
+
+    - name: Run unit tests
+      run: pnpm run test
+
+  server-e2e:
+    name: E2E tests (server)
+    if: github.repository == 'b45ti3n/Area'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: area
+          POSTGRES_PASSWORD: area
+          POSTGRES_DB: area_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U area -d area_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://area:area@localhost:5432/area_test
     steps:
-      - name: No-op
-        run: true
-      # TODO: run test suite
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v4
+      with:
+        package_json_file: server/package.json
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+        cache: 'pnpm'
+        cache-dependency-path: server/pnpm-lock.yaml
+
+    - name: Install dependencies
+      run: pnpm install --frozen-lockfile
+
+    - name: Run e2e tests
+      run: pnpm run test:e2e

@@ -1,0 +1,43 @@
+import { Module } from '@nestjs/common';
+import { CatalogModule } from './modules/catalog/catalog.module.js';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { DatabaseModule } from '@app/database';
+import { ROOT_ENV_FILE } from '@app/shared';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { ProblemDetailsFilter } from './common/filters/problem-details.filter.js';
+import { SchemaValidationPipe } from './common/pipes/schema-validation.pipe.js';
+import { type Env, validateEnv } from './config/env.validation.js';
+import { AppMailModule } from './modules/mail/mail.module.js';
+import { UsersModule } from './modules/users/users.module.js';
+import { WorkflowsModule } from './modules/workflows/workflows.module.js';
+import { ServicesModule } from './services/services.module.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: ROOT_ENV_FILE,
+      // ${VAR} in a value is replaced by VAR: DATABASE_URL is built from POSTGRES_*.
+      expandVariables: true,
+      validate: validateEnv,
+    }),
+    DatabaseModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => ({
+        url: config.get('DATABASE_URL', { infer: true }),
+      }),
+    }),
+    AppMailModule,
+    AuthModule,
+    UsersModule,
+    CatalogModule,
+    WorkflowsModule,
+    ServicesModule,
+  ],
+  providers: [
+    { provide: APP_PIPE, useClass: SchemaValidationPipe },
+    { provide: APP_FILTER, useClass: ProblemDetailsFilter },
+  ],
+})
+export class AppModule {}

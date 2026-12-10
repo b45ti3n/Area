@@ -1,0 +1,107 @@
+{
+  "app": {
+    "name": "Hooked",
+    "tagline": "Reliez vos services entre eux et automatisez vos workflows."
+  },
+  "nav": {
+    "label": "Navigation principale",
+    "workflows": "Workflows",
+    "services": "Services",
+    "openMenu": "Ouvrir le menu",
+    "closeMenu": "Fermer le menu"
+  },
+  "auth": {
+    "logout": "Se déconnecter",
+    "login": {
+      "title": "Connexion",
+      "email": "E-mail",
+      "password": "Mot de passe",
+      "submit": "Se connecter",
+      "or": "ou",
+      "withProvider": "Se connecter avec {{provider}}",
+      "noAccount": "Pas encore de compte ?",
+      "register": "Créer un compte"
+    },
+    "register": {
+      "title": "Créer votre compte",
+      "email": "E-mail",
+      "password": "Mot de passe",
+      "passwordHint": "Au moins 10 caractères.",
+      "confirmPassword": "Confirmer le mot de passe",
+      "submit": "Créer le compte",
+      "haveAccount": "Vous avez déjà un compte ?",
+      "login": "Se connecter",
+      "doneTitle": "Consultez votre boîte mail",
+      "doneBody": "Nous avons envoyé un lien de confirmation à {{email}}. Ouvrez-le pour activer votre compte, puis connectez-vous.",
+      "backToLogin": "Retour à la connexion"
+    },
+    "verify": {
+      "title": "Confirmation de l'e-mail",
+      "success": "Votre e-mail est confirmé. Vous pouvez maintenant vous connecter.",
+      "missing": "Ce lien de confirmation est incomplet. Rouvrez le lien depuis l'e-mail.",
+      "login": "Se connecter",
+      "register": "Créer un compte"
+    },
+    "callback": {
+      "title": "Connexion en cours",
+      "failed": "Nous n'avons pas pu vous connecter.",
+      "backToLogin": "Retour à la connexion"
+    }
+  },
+  "language": {
+    "label": "Langue",
+    "en": "English",
+    "fr": "Français"
+  },
+  "pages": {
+    "workflows": {
+      "title": "Mes workflows",
+      "empty": "Vous n'avez pas encore de workflow."
+    },
+    "services": {
+      "title": "Services",
+      "empty": "Le catalogue des services s'affichera ici."
+    }
+  },
+  "errors": {
+    "generic": "Une erreur est survenue. Veuillez réessayer.",
+    "network": "Impossible de joindre le serveur. Vérifiez votre connexion.",
+    "sessionExpired": "Votre session a expiré. Veuillez vous reconnecter.",
+    "required": "Ce champ est obligatoire.",
+    "notFound": "Cette page n'existe pas.",
+    "backHome": "Retour à l'accueil",
+    "fields": {
+      "email": "Saisissez une adresse e-mail valide.",
+      "passwordTooShort": "Utilisez au moins {{min}} caractères.",
+      "passwordTooLong": "Utilisez au plus {{max}} caractères.",
+      "passwordMismatch": "Les mots de passe ne correspondent pas."
+    },
+    "codes": {
+      "invalid_credentials": "E-mail ou mot de passe incorrect.",
+      "email_not_verified": "Confirmez d'abord votre e-mail : ouvrez le lien que nous vous avons envoyé.",
+      "invalid_token": "Ce lien est invalide ou a expiré.",
+      "invalid_code": "Cette connexion a expiré. Veuillez réessayer.",
+      "invalid_refresh_token": "Votre session a expiré. Veuillez vous reconnecter.",
+      "validation_failed": "Certains champs ne sont pas valides.",
+      "rate_limited": "Trop de tentatives. Attendez une minute puis réessayez.",
+      "not_connected": "Ce n'est pas encore disponible : la connexion du serveur n'est pas prête.",
+      "network": "Impossible de joindre le serveur. Vérifiez votre connexion.",
+      "unknown": "Une erreur est survenue. Veuillez réessayer.",
+      "access_denied": "La connexion a été annulée.",
+      "flow_expired": "La connexion a pris trop de temps. Veuillez réessayer.",
+      "invalid_id_token": "Nous n'avons pas pu vérifier votre identité auprès de ce fournisseur.",
+      "identity_in_use": "Ce compte est déjà lié à un autre utilisateur Hooked."
+    }
+  },
+  "common": {
+    "close": "Fermer",
+    "dismiss": "Fermer la notification",
+    "notifications": "Notifications"
+  },
+  "theme": {
+    "label": "Thème",
+    "light": "Clair",
+    "dark": "Sombre",
+    "system": "Système"
+  }
+}

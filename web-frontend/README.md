@@ -1,0 +1,189 @@
+# AREA web client
+
+React + TypeScript single-page app, built with Vite and served by nginx in Docker.
+
+## Prerequisites
+
+- Node.js 24 (see `.nvmrc`)
+- pnpm, through Corepack: `corepack enable`
+
+## Getting started
+
+```sh
+corepack enable
+pnpm install
+cp ../.env.example ../.env   # if not done yet, see "Configuration"
+pnpm dev                     # http://localhost:8081
+```
+
+## Scripts
+
+| Command             | What it does                                        |
+| ------------------- | --------------------------------------------------- |
+| `pnpm dev`          | Dev server with hot reload on port 8081             |
+| `pnpm build`        | Type-check, then build the static bundle in `dist/` |
+| `pnpm preview`      | Serve the built bundle locally                      |
+| `pnpm lint`         | Lint with oxlint (warnings fail)                    |
+| `pnpm format`       | Format with Prettier                                |
+| `pnpm format:check` | Check formatting without writing (for CI)           |
+| `pnpm typecheck`    | Type-check with `tsc`                               |
+| `pnpm test`         | Run the tests once with Vitest                      |
+| `pnpm test:watch`   | Run the tests in watch mode                         |
+| `pnpm api:generate` | Regenerate the API types from the server's OpenAPI  |
+
+Tests sit beside the code as `*.test.ts(x)` and run in jsdom with Testing Library.
+
+## API client
+
+The API types in `src/api/schema.d.ts` are generated from the server's OpenAPI
+description with [openapi-typescript](https://openapi-ts.dev/), and called through
+[openapi-fetch](https://openapi-ts.dev/openapi-fetch/) (`src/api/client.ts`):
+
+```ts
+import { api } from './api/client';
+
+const { data, error } = await api.GET('/');
+```
+
+A path, parameter or body the server does not declare is a type error. When the server's
+API changes, regenerate and commit the result:
+
+```sh
+pnpm api:generate                                    # from http://localhost:3000/api/docs-json
+OPENAPI_URL=./openapi.json pnpm api:generate         # or from another URL or a file
+```
+
+Never edit `schema.d.ts` by hand. `.pnpmfile.cjs` gives openapi-typescript its own
+TypeScript 5, because it needs the TypeScript compiler API that TypeScript 7 no longer
+ships; the app itself still type-checks with TypeScript 7.
+
+## App structure
+
+| Concern     | Library                                                               | Where                    |
+| ----------- | --------------------------------------------------------------------- | ------------------------ |
+| Routing     | [TanStack Router](https://tanstack.com/router) (file-based)           | `src/routes/`            |
+| Styling     | [Tailwind CSS](https://tailwindcss.com/) v4                           | `src/index.css` (tokens) |
+| Components  | [React Aria Components](https://react-spectrum.adobe.com/react-aria/) | `src/components/ui/`     |
+| Translation | [i18next](https://www.i18next.com/) + react-i18next (EN, FR)          | `src/i18n/`              |
+
+### Pages and protected routes
+
+Each file in `src/routes/` is a page; its path is its URL. `src/routeTree.gen.ts` is
+generated from them by the Vite plugin when `pnpm dev` or `pnpm build` runs: commit it,
+never edit it.
+
+Pages that need a session go in `src/routes/_authenticated/`. The `_authenticated`
+layout adds the sidebar and sends signed-out visitors to `/login?redirect=…`.
+Pages shown before signing in (`/login`, `/register`, `/verify-email`,
+`/auth/callback`) use `AuthLayout`.
+
+### Authentication
+
+Sign-in follows the contract in [`docs/api.md`](../docs/api.md) (sections 3 and 4):
+
+- Pages only talk to the `AuthService` interface (`src/auth/service.ts`): register,
+  verify email, login, refresh, logout, providers, and the "Sign in with…" flow.
+- `src/auth/session.ts` keeps the **access token in memory only**. The refresh token is
+  an `httpOnly` cookie set by the server, so after a reload the app calls
+  `/auth/refresh` to get a new access token (`auth.restore()`).
+- The API client sends `Authorization: Bearer …` and, on a 401, refreshes once and
+  replays the request (`src/api/authMiddleware.ts`).
+- Error `code`s from the server are shown as translated messages (`errors.codes.*`).
+
+`src/auth/httpService.ts` implements `AuthService` over the server's `/auth` routes.
+A route the server does not have yet answers 404, which the app treats as
+`not_connected`: the page says the feature is not available yet. Today the server has
+register, verify email and login, but not refresh, logout or the "Sign in with…"
+routes, so **a reload signs you out** until `/auth/refresh` exists.
+
+### Components
+
+Use the kit in `src/components/ui/` (`Button`, `TextField`, `Select`, `Modal`, toasts)
+rather than raw `<button>`/`<input>`: keyboard, focus and screen-reader support come from
+React Aria. Style with Tailwind classes and the tokens in `src/index.css`
+(`bg-primary`, `text-muted`, …), not raw colors. React Aria states are styled with
+`data-*` variants, for example `data-[pressed]:bg-primary-hover`.
+
+### Theme
+
+Hooked has a light mode (beach-to-deep-water palette, teal app area) and a dark mode
+(deep-sea palette). Every token has a value for each mode in `src/index.css`, so a
+component styled with tokens works in both. Text on the app area uses
+`text-on-canvas`, and the `on-canvas` class keeps focus rings visible there. When you
+add or change a token, check its contrast for both modes (WCAG AA: 4.5:1 for text,
+3:1 for borders and focus rings). The user picks light, dark or system in the
+sidebar; the choice is saved in `localStorage` (`src/theme.ts`).
+
+Show a toast from anywhere, including outside React:
+
+```ts
+import { toastQueue } from './components/ui/toastQueue';
+
+toastQueue.add({ title: 'Workflow saved', tone: 'success' }, { timeout: 5000 });
+```
+
+### API errors
+
+`src/main.tsx` installs two middlewares on the API client. After the auth middleware
+has tried a refresh, a **401** logs the user out and sends them to `/login` (except on
+the sign-in pages, where the form shows the error); any other error status or a
+network failure shows an error toast. The caller still gets the response, so a form
+can show its own validation errors.
+
+### Translations
+
+Every text the user sees goes through `t('…')`. Add each new key to **both**
+`src/i18n/locales/en.json` and `fr.json`: keys are type-checked against `en.json`, so
+a typo in a key is a build error. The language is detected from the browser and saved
+in `localStorage` when the user picks one in the switcher.
+
+## Configuration
+
+The configuration is in the repository's root `.env` (from the root `.env.example`),
+shared with Docker Compose and the server. Vite reads it from there (`envDir` in
+`vite.config.ts`), so there is no `.env` in `web-frontend/`.
+
+| Variable            | Default                 | Meaning                                               |
+| ------------------- | ----------------------- | ----------------------------------------------------- |
+| `VITE_API_BASE_URL` | `http://localhost:8080` | URL the browser uses to reach the application server. |
+| `WEB_PORT`          | `8081`                  | Port of `pnpm dev` and `pnpm preview`.                |
+
+Read it through `config.apiBaseUrl` (`src/config.ts`), never through `import.meta.env` directly.
+
+The API is served from the **same origin** as the web client (docs/api.md, "Base URL"):
+no CORS, and the refresh cookie can be `SameSite=Strict`. In development, `pnpm dev`
+and `pnpm preview` forward `/api` to the server:
+
+| Variable           | Default                 | Meaning                                        |
+| ------------------ | ----------------------- | ---------------------------------------------- |
+| `API_PROXY_TARGET` | `http://localhost:3000` | Where the dev server forwards `/api` requests. |
+
+To try sign-in locally, start Postgres and Mailpit (`docker compose up -d postgres
+mailpit` from the root), run the server (see `server/README.md`), then `pnpm dev`. The
+confirmation emails land in Mailpit, at http://localhost:8025.
+
+Vite inlines `VITE_*` variables **at build time**, so they end up in the public bundle:
+never put a secret in them. The other variables of the root `.env` (secrets included)
+never reach the bundle. Don't set `NODE_ENV` in that file: Vite would make development
+builds. Changing one needs a dev server restart or an image rebuild.
+
+## Docker
+
+From the repository root:
+
+```sh
+docker compose up --build web        # http://localhost:8081
+```
+
+| Variable            | Default                 | Meaning                                   |
+| ------------------- | ----------------------- | ----------------------------------------- |
+| `VITE_API_BASE_URL` | `http://localhost:8080` | Passed as a build argument to the image.  |
+| `WEB_PORT`          | `8081`                  | Host port mapped to the container's 8081. |
+
+The image does not forward `/api` to the server yet, so sign-in only works with
+`pnpm dev` or `pnpm preview` for now.
+
+The image is multi-stage: Node 24 builds the bundle, then an unprivileged nginx
+(`nginx.conf`) serves it. Unknown paths fall back to `index.html` for client-side
+routing, hashed assets under `/assets/` are cached for a year, and `index.html` is never
+cached.
