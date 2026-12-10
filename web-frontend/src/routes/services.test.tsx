@@ -200,7 +200,11 @@ describe('services page', () => {
         catalog: vi
           .fn<ServicesApi['catalog']>()
           .mockRejectedValueOnce(new ServicesError('network'))
-          .mockResolvedValue({ version: '1.0.0', services: [] }),
+          .mockResolvedValue({
+            version: '1.0.0',
+            services: [],
+            conditionOperators: [],
+          }),
       },
     });
 

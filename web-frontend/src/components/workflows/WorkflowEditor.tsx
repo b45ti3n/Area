@@ -1,0 +1,635 @@
+import {
+  Link,
+  useBlocker,
+  useNavigate,
+  useRouter,
+} from '@tanstack/react-router';
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  Panel,
+  ReactFlow,
+  ReactFlowProvider,
+  useEdgesState,
+  useNodesState,
+  useReactFlow,
+  type Connection,
+  type Edge,
+  type EdgeChange,
+  type NodeChange,
+} from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  Input,
+  Label,
+  Switch,
+  TextField as AriaTextField,
+  FieldError,
+} from 'react-aria-components';
+import type { Catalog } from '../../services';
+import {
+  WorkflowsError,
+  workflowsErrorCode,
+  type Branch,
+  type WorkflowDetail,
+  type WorkflowIssue,
+  type WorkflowNode,
+  type WorkflowsApi,
+} from '../../workflows';
+import {
+  bridgeEdges,
+  canConnect,
+  catalogEntry,
+  COLUMN,
+  CONDITION_ID,
+  emptyDefinition,
+  freeSpot,
+  hasFreeOutput,
+  makeEdge,
+  MAX_NODES,
+  moveEarlier,
+  nextReactionId,
+  referencesFor,
+  ROW,
+  toDefinition,
+  toFlow,
+  TRIGGER_ID,
+  validateDefinition,
+  withNodeIds,
+  type FlowEdge,
+  type FlowNode,
+} from '../../workflows/graph';
+import {
+  useIssueMessage,
+  useWorkflowsErrorMessage,
+} from '../../workflows/useWorkflowMessages';
+import { FormAlert } from '../FormAlert';
+import { Button } from '../ui/Button';
+import { DialogTrigger, Modal } from '../ui/Modal';
+import { toastQueue } from '../ui/toastQueue';
+import { EditorContext, type EditorContextValue } from './editorContext';
+import { nodeTypes } from './nodeTypes';
+import { NodeInspector } from './NodeInspector';
+
+const MAX_NAME = 100;
+
+export interface WorkflowEditorProps {
+  catalog: Catalog;
+  api: WorkflowsApi;
+  /** The saved workflow, or undefined for a new one. */
+  workflow?: WorkflowDetail;
+}
+
+/** The builder: a canvas of linked nodes, and the settings of the selected one. */
+export function WorkflowEditor(props: WorkflowEditorProps) {
+  return (
+    <ReactFlowProvider>
+      <Editor {...props} />
+    </ReactFlowProvider>
+  );
+}
+
+/** Canvas nodes and edges of a workflow; a new one starts with its trigger selected. */
+function initialFlow(workflow?: WorkflowDetail) {
+  const flow = toFlow(workflow?.definition ?? emptyDefinition());
+  if (!workflow) {
+    flow.nodes = flow.nodes.map((n) => ({
+      ...n,
+      selected: n.id === TRIGGER_ID,
+    }));
+  }
+  return flow;
+}
+
+function Editor({ catalog, api, workflow }: WorkflowEditorProps) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const router = useRouter();
+  const { deleteElements } = useReactFlow<FlowNode, FlowEdge>();
+  const issueMessage = useIssueMessage();
+  const serviceName = (id: string) =>
+    catalog.services.find((s) => s.id === id)?.name ?? id;
+  const errorMessage = useWorkflowsErrorMessage(serviceName);
+
+  const initial = useMemo(() => initialFlow(workflow), [workflow]);
+  const [nodes, setNodes, onNodesChangeBase] = useNodesState<FlowNode>(
+    initial.nodes,
+  );
+  const [edges, setEdges, onEdgesChangeBase] = useEdgesState<FlowEdge>(
+    initial.edges,
+  );
+  const [name, setName] = useState(workflow?.name ?? '');
+  const [version, setVersion] = useState(workflow?.version);
+  const [enabled, setEnabled] = useState(workflow?.enabled ?? false);
+  const [dirty, setDirtyState] = useState(false);
+  const dirtyRef = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [showIssues, setShowIssues] = useState(false);
+  const [serverIssues, setServerIssues] = useState<WorkflowIssue[] | null>(
+    null,
+  );
+  const [alert, setAlert] = useState<{
+    message: string;
+    conflict?: boolean;
+  } | null>(null);
+
+  const setDirty = useCallback((value: boolean) => {
+    dirtyRef.current = value;
+    setDirtyState(value);
+  }, []);
+  /** Something about the definition changed: the server's last answer no longer applies. */
+  const edited = useCallback(() => {
+    setDirty(true);
+    setServerIssues(null);
+  }, [setDirty]);
+
+  useBlocker({
+    shouldBlockFn: () =>
+      dirtyRef.current && !window.confirm(t('workflows.editor.leave')),
+    enableBeforeUnload: () => dirtyRef.current,
+  });
+
+  // ---- Derived state -------------------------------------------------------
+
+  const definition = useMemo(() => toDefinition(nodes, edges), [nodes, edges]);
+  const nameIssue = !name.trim()
+    ? t('workflows.editor.nameRequired')
+    : name.trim().length > MAX_NAME
+      ? t('workflows.editor.nameTooLong', { max: MAX_NAME })
+      : null;
+  const issues = useMemo(
+    () =>
+      withNodeIds(
+        serverIssues ?? validateDefinition(definition, catalog),
+        definition,
+      ),
+    [serverIssues, definition, catalog],
+  );
+  const issueCount = issues.length + (nameIssue ? 1 : 0);
+  const issueCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (!showIssues) return counts;
+    for (const issue of issues) {
+      if (issue.nodeId)
+        counts.set(issue.nodeId, (counts.get(issue.nodeId) ?? 0) + 1);
+    }
+    return counts;
+  }, [issues, showIssues]);
+  const selected = nodes.find((n) => n.selected);
+  const hasCondition = nodes.some((n) => n.type === 'condition');
+
+  const nodeLabel = useCallback(
+    (nodeId: string) => {
+      const node = nodes.find((n) => n.id === nodeId)?.data.node;
+      if (!node) return nodeId;
+      if (node.type === 'condition')
+        return `${t('workflows.node.condition')} (${nodeId})`;
+      const entry = catalogEntry(node, catalog);
+      return `${entry?.name ?? t(`workflows.node.${node.type}`)} (${nodeId})`;
+    },
+    [nodes, catalog, t],
+  );
+
+  // ---- Graph changes -------------------------------------------------------
+
+  const onNodesChange = useCallback(
+    (changes: NodeChange<FlowNode>[]) => {
+      onNodesChangeBase(changes);
+      if (changes.some((c) => c.type === 'position' && !c.dragging))
+        setDirty(true);
+      if (
+        changes.some(
+          (c) =>
+            c.type === 'add' || c.type === 'remove' || c.type === 'replace',
+        )
+      ) {
+        edited();
+      }
+    },
+    [onNodesChangeBase, setDirty, edited],
+  );
+  const onEdgesChange = useCallback(
+    (changes: EdgeChange<FlowEdge>[]) => {
+      onEdgesChangeBase(changes);
+      if (changes.some((c) => c.type !== 'select')) edited();
+    },
+    [onEdgesChangeBase, edited],
+  );
+
+  const isValidConnection = useCallback(
+    (connection: Connection | Edge) =>
+      canConnect(
+        connection.source,
+        connection.target,
+        connection.sourceHandle as Branch | null,
+        nodes,
+        edges,
+      ),
+    [nodes, edges],
+  );
+  const onConnect = useCallback(
+    (connection: Connection) => {
+      const branch = (connection.sourceHandle as Branch | null) ?? undefined;
+      setEdges((current) =>
+        canConnect(connection.source, connection.target, branch, nodes, current)
+          ? [...current, makeEdge(connection.source, connection.target, branch)]
+          : current,
+      );
+      edited();
+    },
+    [nodes, setEdges, edited],
+  );
+  const onDelete = useCallback(
+    ({
+      nodes: deletedNodes,
+      edges: deletedEdges,
+    }: {
+      nodes: FlowNode[];
+      edges: FlowEdge[];
+    }) => {
+      const bridges = bridgeEdges(deletedNodes, deletedEdges);
+      if (bridges.length) setEdges((current) => [...current, ...bridges]);
+    },
+    [setEdges],
+  );
+
+  const updateNode = (node: WorkflowNode) => {
+    setNodes((current) =>
+      current.map((n) => (n.id === node.id ? { ...n, data: { node } } : n)),
+    );
+    edited();
+  };
+
+  const canAppend = useCallback(
+    (nodeId: string, branch?: Branch) =>
+      nodes.length < MAX_NODES && hasFreeOutput(nodeId, branch, nodes, edges),
+    [nodes, edges],
+  );
+
+  /** Adds a node, after `afterId` when given, and selects it. */
+  const addNode = useCallback(
+    (type: 'reaction' | 'condition', afterId?: string, branch?: Branch) => {
+      if (nodes.length >= MAX_NODES) return;
+      const id = type === 'condition' ? CONDITION_ID : nextReactionId(nodes);
+      const after = nodes.find((n) => n.id === afterId);
+      const rightmost = nodes.reduce(
+        (max, n) => Math.max(max, n.position.x),
+        0,
+      );
+      const wanted = after
+        ? {
+            x: after.position.x + COLUMN,
+            y: after.position.y + (branch === 'else' ? ROW : 0),
+          }
+        : { x: rightmost + COLUMN, y: 0 };
+      const node: WorkflowNode =
+        type === 'condition'
+          ? {
+              id,
+              type,
+              left: '',
+              operator: catalog.conditionOperators[0]?.id ?? '',
+              right: '',
+            }
+          : { id, type, service: '', reaction: '', params: {} };
+      setNodes((current) => [
+        ...current.map((n) => ({ ...n, selected: false })),
+        {
+          id,
+          type,
+          position: freeSpot(wanted, current),
+          data: { node },
+          selected: true,
+        },
+      ]);
+      if (after)
+        setEdges((current) => [...current, makeEdge(after.id, id, branch)]);
+      edited();
+    },
+    [nodes, catalog, setNodes, setEdges, edited],
+  );
+
+  const append = useCallback(
+    (nodeId: string, branch?: Branch) => addNode('reaction', nodeId, branch),
+    [addNode],
+  );
+
+  /** Toolbar: after the selected node when it has a free output, else on its own. */
+  const addFromToolbar = (type: 'reaction' | 'condition') => {
+    const after =
+      selected &&
+      selected.type !== 'condition' &&
+      hasFreeOutput(selected.id, undefined, nodes, edges)
+        ? selected.id
+        : undefined;
+    addNode(type, after);
+  };
+
+  const move = (nodeId: string) => {
+    const moved = moveEarlier(nodeId, nodes, edges);
+    if (!moved) return;
+    setNodes(moved.nodes);
+    setEdges(moved.edges);
+    edited();
+  };
+
+  const context = useMemo<EditorContextValue>(
+    () => ({ catalog, issueCounts, canAppend, append }),
+    [catalog, issueCounts, canAppend, append],
+  );
+
+  // ---- Saving --------------------------------------------------------------
+
+  const save = async () => {
+    setAlert(null);
+    if (issueCount > 0) {
+      setShowIssues(true);
+      const first = issues.find((i) => i.nodeId)?.nodeId;
+      if (first)
+        setNodes((current) =>
+          current.map((n) => ({ ...n, selected: n.id === first })),
+        );
+      setAlert({
+        message: t('workflows.editor.fixFirst', { count: issueCount }),
+      });
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved =
+        workflow && version !== undefined
+          ? await api.replace(workflow.id, {
+              name: name.trim(),
+              version,
+              definition,
+            })
+          : await api.create(name.trim(), definition);
+      setVersion(saved.version);
+      setDirty(false);
+      setShowIssues(false);
+      toastQueue.add(
+        {
+          title: workflow
+            ? t('workflows.editor.saved')
+            : t('workflows.editor.created'),
+          tone: 'success',
+        },
+        { timeout: 4000 },
+      );
+      if (!workflow) {
+        void navigate({
+          to: '/workflows/$workflowId',
+          params: { workflowId: saved.id },
+          replace: true,
+        });
+      }
+    } catch (error) {
+      const code = workflowsErrorCode(error);
+      if (code === 'workflow_invalid' && error instanceof WorkflowsError) {
+        setServerIssues(error.issues);
+        setShowIssues(true);
+      }
+      setAlert({
+        message: errorMessage(error),
+        conflict: code === 'version_conflict',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const reload = async () => {
+    setDirty(false);
+    setAlert(null);
+    await router.invalidate();
+  };
+
+  const toggleEnabled = async (next: boolean) => {
+    if (!workflow) return;
+    setAlert(null);
+    setEnabled(next);
+    try {
+      await api.setEnabled(workflow.id, next);
+    } catch (error) {
+      setEnabled(!next);
+      setAlert({ message: errorMessage(error) });
+    }
+  };
+
+  const remove = async () => {
+    if (!workflow) return;
+    try {
+      await api.remove(workflow.id);
+      setDirty(false);
+      void navigate({ to: '/workflows' });
+    } catch (error) {
+      setAlert({ message: errorMessage(error) });
+    }
+  };
+
+  // ---- Layout --------------------------------------------------------------
+
+  const globalIssues = showIssues ? issues.filter((i) => !i.nodeId) : [];
+  const displayName = name.trim() || t('workflows.untitled');
+
+  return (
+    <EditorContext.Provider value={context}>
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-on-canvas/20 px-4 py-3 md:px-6">
+        <Link
+          to="/workflows"
+          className="rounded-md text-sm text-on-canvas-muted outline-none hover:text-on-canvas focus-visible:outline-2 focus-visible:outline-focus"
+        >
+          ← {t('workflows.editor.back')}
+        </Link>
+        <AriaTextField
+          value={name}
+          onChange={(value) => {
+            setName(value);
+            setDirty(true);
+          }}
+          isInvalid={showIssues && !!nameIssue}
+          validationBehavior="aria"
+          className="flex min-w-48 flex-1 flex-col"
+        >
+          <Label className="sr-only">{t('workflows.editor.name')}</Label>
+          <Input
+            placeholder={t('workflows.editor.namePlaceholder')}
+            maxLength={MAX_NAME + 20}
+            className="w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-xl font-semibold text-on-canvas outline-none placeholder:text-on-canvas-muted hover:border-on-canvas/30 data-[focused]:border-on-canvas data-[invalid]:border-danger"
+          />
+          <FieldError className="px-2 text-sm text-on-canvas">
+            {nameIssue}
+          </FieldError>
+        </AriaTextField>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {dirty && (
+            <output className="text-sm text-on-canvas-muted">
+              {t('workflows.editor.unsaved')}
+            </output>
+          )}
+          {workflow && (
+            <Switch
+              isSelected={enabled}
+              onChange={(next) => void toggleEnabled(next)}
+              className="group flex items-center gap-2 text-sm text-on-canvas outline-none"
+            >
+              <span className="flex h-6 w-11 items-center rounded-full border border-on-canvas-muted bg-on-canvas/10 p-0.5 transition-colors group-data-[focus-visible]:outline-2 group-data-[focus-visible]:outline-offset-2 group-data-[focus-visible]:outline-focus group-data-[selected]:border-success group-data-[selected]:bg-success">
+                <span className="size-4.5 rounded-full bg-on-canvas shadow transition-transform group-data-[selected]:translate-x-5" />
+              </span>
+              {t('workflows.enabled')}
+            </Switch>
+          )}
+          {workflow && (
+            <DialogTrigger>
+              <Button variant="secondary">
+                {t('workflows.editor.delete')}
+              </Button>
+              <Modal
+                title={t('workflows.editor.deleteTitle', { name: displayName })}
+              >
+                {({ close }) => (
+                  <>
+                    <p className="mb-6 text-sm">
+                      {t('workflows.editor.deleteBody')}
+                    </p>
+                    <div className="flex justify-end gap-2">
+                      <Button variant="secondary" onPress={close}>
+                        {t('workflows.editor.cancel')}
+                      </Button>
+                      <Button
+                        variant="danger"
+                        onPress={() => {
+                          close();
+                          void remove();
+                        }}
+                      >
+                        {t('workflows.editor.confirmDelete')}
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </Modal>
+            </DialogTrigger>
+          )}
+          <Button isDisabled={saving} onPress={() => void save()}>
+            {saving ? t('workflows.editor.saving') : t('workflows.editor.save')}
+          </Button>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <div className="relative h-[60vh] min-w-0 flex-1 lg:h-auto">
+          <ReactFlow<FlowNode, FlowEdge>
+            aria-label={t('workflows.editor.canvas')}
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onDelete={onDelete}
+            isValidConnection={isValidConnection}
+            deleteKeyCode={['Backspace', 'Delete']}
+            fitView
+            fitViewOptions={{ padding: 0.3, maxZoom: 1 }}
+            minZoom={0.3}
+            maxZoom={1.75}
+            snapToGrid
+            snapGrid={[20, 20]}
+          >
+            <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
+            <Controls showInteractive={false} />
+            <Panel position="top-left" className="flex gap-2">
+              <Button
+                variant="secondary"
+                aria-label={t('workflows.editor.addReactionLabel')}
+                isDisabled={nodes.length >= MAX_NODES}
+                onPress={() => addFromToolbar('reaction')}
+              >
+                + {t('workflows.editor.addReaction')}
+              </Button>
+              <Button
+                variant="secondary"
+                aria-label={t('workflows.editor.addConditionLabel')}
+                isDisabled={hasCondition || nodes.length >= MAX_NODES}
+                onPress={() => addFromToolbar('condition')}
+              >
+                + {t('workflows.editor.addCondition')}
+              </Button>
+            </Panel>
+            <Panel
+              position="bottom-center"
+              className="hidden max-w-md rounded-md bg-canvas/80 px-3 py-1.5 text-center text-xs text-on-canvas-muted md:block"
+            >
+              {hasCondition
+                ? `${t('workflows.editor.hint')} ${t('workflows.editor.conditionLimit')}`
+                : t('workflows.editor.hint')}
+            </Panel>
+          </ReactFlow>
+        </div>
+
+        <aside
+          aria-label={t('workflows.inspector.label')}
+          className="w-full shrink-0 overflow-y-auto border-t border-border/40 bg-surface p-5 text-text lg:w-96 lg:border-t-0 lg:border-l"
+        >
+          {alert && (
+            <FormAlert>
+              {alert.message}
+              {alert.conflict && (
+                <Button
+                  variant="ghost"
+                  className="mt-2 -ml-3 underline"
+                  onPress={() => void reload()}
+                >
+                  {t('workflows.editor.reload')}
+                </Button>
+              )}
+            </FormAlert>
+          )}
+          {globalIssues.map((issue) => (
+            <FormAlert key={issue.code}>{issueMessage(issue)}</FormAlert>
+          ))}
+          {selected ? (
+            <NodeInspector
+              key={selected.id}
+              node={selected.data.node}
+              catalog={catalog}
+              references={referencesFor(selected.id, nodes, edges, catalog)}
+              nodeLabel={nodeLabel}
+              issues={
+                showIssues ? issues.filter((i) => i.nodeId === selected.id) : []
+              }
+              onChange={updateNode}
+              onRemove={
+                selected.id === TRIGGER_ID
+                  ? undefined
+                  : () => void deleteElements({ nodes: [{ id: selected.id }] })
+              }
+              onMoveEarlier={
+                moveEarlier(selected.id, nodes, edges)
+                  ? () => move(selected.id)
+                  : undefined
+              }
+              onMoveLater={(() => {
+                const next = edges.find(
+                  (e) => e.source === selected.id,
+                )?.target;
+                return next && moveEarlier(next, nodes, edges)
+                  ? () => move(next)
+                  : undefined;
+              })()}
+            />
+          ) : (
+            <p className="text-sm text-muted">
+              {t('workflows.inspector.empty')}
+            </p>
+          )}
+        </aside>
+      </div>
+    </EditorContext.Provider>
+  );
+}

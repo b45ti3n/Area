@@ -6,6 +6,8 @@ export type FakeServicesApi = {
   [K in keyof ServicesApi]: ReturnType<typeof vi.fn<ServicesApi[K]>>;
 };
 
+const none = { type: 'object' as const, properties: {}, required: [] };
+
 export const testCatalog: Catalog = {
   version: '1.0.0',
   services: [
@@ -19,10 +21,32 @@ export const testCatalog: Catalog = {
           id: 'new_email',
           name: 'New email',
           description: 'An email arrives.',
+          detection: 'polling',
+          params: none,
+          outputs: {
+            subject: { type: 'string', description: 'Subject of the email' },
+            from: { type: 'string', description: 'Sender' },
+          },
         },
       ],
       reactions: [
-        { id: 'send_email', name: 'Send an email', description: 'Sends one.' },
+        {
+          id: 'send_email',
+          name: 'Send an email',
+          description: 'Sends one.',
+          params: {
+            type: 'object',
+            properties: {
+              to: { type: 'string', title: 'To' },
+              subject: { type: 'string', title: 'Subject' },
+              body: { type: 'string', title: 'Body', 'x-multiline': true },
+            },
+            required: ['to', 'subject', 'body'],
+          },
+          outputs: {
+            messageId: { type: 'string', description: 'Id of the sent email' },
+          },
+        },
       ],
     },
     {
@@ -30,9 +54,35 @@ export const testCatalog: Catalog = {
       name: 'Timer',
       description: 'Time-based triggers.',
       auth: { type: 'none' },
-      actions: [{ id: 'every_day', name: 'Every day', description: 'Daily.' }],
+      actions: [
+        {
+          id: 'every_day',
+          name: 'Every day',
+          description: 'Daily.',
+          detection: 'polling',
+          params: {
+            type: 'object',
+            properties: {
+              time: { type: 'string', title: 'Time (HH:MM)' },
+              days: {
+                type: 'array',
+                title: 'Days',
+                items: { type: 'string', enum: ['monday', 'tuesday'] },
+              },
+            },
+            required: ['time'],
+          },
+          outputs: {
+            firedAt: { type: 'string', description: 'When it fired' },
+          },
+        },
+      ],
       reactions: [],
     },
+  ],
+  conditionOperators: [
+    { id: 'contains', name: 'contains', operands: 2 },
+    { id: 'is_empty', name: 'is empty', operands: 1 },
   ],
 };
 

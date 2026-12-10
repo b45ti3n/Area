@@ -6,11 +6,13 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { Session } from '../auth';
 import type { ServicesApi } from '../services';
+import type { WorkflowsApi } from '../workflows';
 import { ToastRegion } from '../components/ui/Toast';
 
 export interface RouterContext {
   auth: Session;
   services: ServicesApi;
+  workflows: WorkflowsApi;
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({

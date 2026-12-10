@@ -3,10 +3,57 @@ export interface ServiceAuth {
   provider?: string;
 }
 
+/** One parameter of an Action or REAction: a small subset of JSON Schema. */
+export interface ParamSchema {
+  type?: 'string' | 'integer' | 'number' | 'boolean' | 'array';
+  title?: string;
+  description?: string;
+  enum?: string[];
+  items?: { type?: string; enum?: string[] };
+  format?: string;
+  pattern?: string;
+  minimum?: number;
+  maximum?: number;
+  minItems?: number;
+  uniqueItems?: boolean;
+  default?: unknown;
+  /** Show a text area. */
+  'x-multiline'?: boolean;
+}
+
+/** The JSON Schema of a node's `params`. The builder draws its form from it. */
+export interface ParamsSchema {
+  type: 'object';
+  properties: Record<string, ParamSchema>;
+  required?: string[];
+}
+
+/** One key a node publishes, that later nodes can reference. */
+export interface OutputSchema {
+  type?: string;
+  format?: string;
+  description?: string;
+}
+
 export interface CatalogNode {
   id: string;
   name: string;
   description: string;
+  params: ParamsSchema;
+  outputs: Record<string, OutputSchema>;
+}
+
+export interface ActionDefinition extends CatalogNode {
+  detection: 'polling' | 'webhook';
+  example?: Record<string, unknown>;
+}
+
+export type ReactionDefinition = CatalogNode;
+
+export interface ConditionOperator {
+  id: string;
+  name: string;
+  operands: 1 | 2;
 }
 
 export interface ServiceDefinition {
@@ -14,13 +61,14 @@ export interface ServiceDefinition {
   name: string;
   description: string;
   auth: ServiceAuth;
-  actions: CatalogNode[];
-  reactions: CatalogNode[];
+  actions: ActionDefinition[];
+  reactions: ReactionDefinition[];
 }
 
 export interface Catalog {
   version: string;
   services: ServiceDefinition[];
+  conditionOperators: ConditionOperator[];
 }
 
 export interface ServiceConnection {

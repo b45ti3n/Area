@@ -1,4 +1,9 @@
 import type { Catalog, ServiceState } from '../services/types';
+import type {
+  WorkflowDefinition,
+  WorkflowDetail,
+  WorkflowSummary,
+} from '../workflows/types';
 
 type NoParams = {
   query?: never;
@@ -10,6 +15,12 @@ type ServiceParams = {
   query?: never;
   header?: never;
   path: { serviceId: string };
+  cookie?: never;
+};
+type WorkflowParams = {
+  query?: never;
+  header?: never;
+  path: { workflowId: string };
   cookie?: never;
 };
 type Json<T> = {
@@ -52,6 +63,61 @@ export interface PendingPaths {
     parameters: ServiceParams;
     delete: {
       parameters: ServiceParams;
+      requestBody?: never;
+      responses: { 204: Empty; 404: Problem };
+    };
+  };
+  '/workflows': {
+    parameters: NoParams;
+    get: {
+      parameters: NoParams;
+      requestBody?: never;
+      responses: { 200: Json<WorkflowSummary[]> };
+    };
+    post: {
+      parameters: NoParams;
+      requestBody: {
+        content: {
+          'application/json': { name: string; definition: WorkflowDefinition };
+        };
+      };
+      responses: { 201: Json<WorkflowDetail>; 422: Problem };
+    };
+  };
+  '/workflows/{workflowId}': {
+    parameters: WorkflowParams;
+    get: {
+      parameters: WorkflowParams;
+      requestBody?: never;
+      responses: { 200: Json<WorkflowDetail>; 404: Problem };
+    };
+    put: {
+      parameters: WorkflowParams;
+      requestBody: {
+        content: {
+          'application/json': {
+            name: string;
+            version: number;
+            definition: WorkflowDefinition;
+          };
+        };
+      };
+      responses: {
+        200: Json<WorkflowDetail>;
+        404: Problem;
+        409: Problem;
+        422: Problem;
+      };
+    };
+    patch: {
+      parameters: WorkflowParams;
+      requestBody: {
+        content: { 'application/json': { enabled?: boolean; name?: string } };
+      };
+      responses: { 200: Json<WorkflowDetail>; 404: Problem; 409: Problem };
+    };
+    delete: {
+      parameters: WorkflowParams;
       requestBody?: never;
       responses: { 204: Empty; 404: Problem };
     };
