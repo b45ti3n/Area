@@ -101,7 +101,7 @@ Codes used by every route:
 | 429 | `rate_limited` | Too many requests; `Retry-After` header says when to retry |
 | 500 | `internal_error` | Bug; the response has a `traceId` to find the logs |
 
-Route-specific codes are listed with each route.
+Route-specific codes are listed with each route. Any other 4xx status has the code of its standard name, in snake case (`409` → `conflict`, `410` → `gone`), so the code never says something else than the status.
 
 ### Pagination
 
