@@ -35,6 +35,12 @@
       "@app/database/*": [
         "./libs/database/src/*"
       ],
+      "@app/engine": [
+        "./libs/engine/src/index.ts"
+      ],
+      "@app/engine/*": [
+        "./libs/engine/src/*"
+      ],
       "@app/shared": [
         "./libs/shared/src/index.ts"
       ],

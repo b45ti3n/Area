@@ -1,0 +1,1 @@
+ALTER TABLE "node_runs" ALTER COLUMN "started_at" DROP NOT NULL;

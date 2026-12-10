@@ -37,6 +37,15 @@
         "tsConfigPath": "libs/database/tsconfig.lib.json"
       }
     },
+    "engine": {
+      "type": "library",
+      "root": "libs/engine",
+      "entryFile": "index",
+      "sourceRoot": "libs/engine/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/engine/tsconfig.lib.json"
+      }
+    },
     "shared": {
       "type": "library",
       "root": "libs/shared",
