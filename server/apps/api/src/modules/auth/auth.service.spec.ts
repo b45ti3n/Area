@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InMemoryMailTransport, MailModule } from '@nestjs/mail';
@@ -184,17 +185,29 @@ describe('AuthService', () => {
       expect(hasher.hash).toHaveBeenCalledWith(PASSWORD);
     });
 
-    it('answers normally when the email cannot be sent', async () => {
-      mailbox.failNext(new Error('SMTP is down'));
+    it('answers normally when the email cannot be sent, and logs the failure', async () => {
+      const logError = vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      try {
+        mailbox.failNext(new Error('SMTP is down'));
 
-      await expect(
-        auth.register({
-          email: 'ada@example.com',
-          password: PASSWORD,
-          locale: 'en',
-        }),
-      ).resolves.toBeUndefined();
-      expect(store.users).toHaveLength(1);
+        await expect(
+          auth.register({
+            email: 'ada@example.com',
+            password: PASSWORD,
+            locale: 'en',
+          }),
+        ).resolves.toBeUndefined();
+        expect(store.users).toHaveLength(1);
+        await vi.waitFor(() =>
+          expect(logError).toHaveBeenCalledWith(
+            'Could not send an email: SMTP is down',
+          ),
+        );
+      } finally {
+        logError.mockRestore();
+      }
     });
   });
 
