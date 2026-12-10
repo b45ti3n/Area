@@ -135,6 +135,12 @@ async function runReaction(
   { context, timeoutMs, options }: NodeRun,
 ): Promise<Pick<NodeResult, 'status' | 'input' | 'output' | 'error'>> {
   let input: Record<string, unknown> | undefined;
+  const timeout = new AbortController();
+  const timer = setTimeout(
+    () =>
+      timeout.abort(new Error(`Timed out after ${formatDuration(timeoutMs)}`)),
+    timeoutMs,
+  );
   try {
     input = renderParams(node.params, context);
     const handler = options.reactions.getReaction(node.service, node.reaction);
@@ -144,14 +150,20 @@ async function runReaction(
         : Promise.reject(
             new Error(`No credentials for the service ${node.service}`),
           );
-    // The timeout covers getting the token too.
-    const output = await withTimeout(
-      handler(input, { accessToken }),
-      timeoutMs,
+    // The timeout covers getting the token too. The connector passes the signal to its
+    // requests, so aborting it stops the reaction instead of letting it act later.
+    const output = await untilAborted(
+      handler(input, { accessToken, signal: timeout.signal }),
+      timeout.signal,
     );
     return { status: 'succeeded', input, output };
   } catch (error) {
-    return { status: 'failed', input, error: messageOf(error) };
+    const reason: unknown = timeout.signal.aborted
+      ? timeout.signal.reason
+      : error;
+    return { status: 'failed', input, error: messageOf(reason) };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -197,22 +209,18 @@ function nextNode(
   return edge && definition.nodes.find((n) => n.id === edge.to);
 }
 
-async function withTimeout<T>(
-  promise: Promise<T>,
-  timeoutMs: number,
-): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`Timed out after ${formatDuration(timeoutMs)}`)),
-      timeoutMs,
-    );
+/**
+ * `promise`, or a rejection with the signal's reason as soon as it aborts: a handler that
+ * ignores the signal still can't hold the run past its timeout.
+ */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+    void promise.then(resolve, reject).finally(() => {
+      signal.removeEventListener('abort', onAbort);
+    });
   });
-  try {
-    return await Promise.race([promise, timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 function formatDuration(ms: number): string {

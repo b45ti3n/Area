@@ -53,7 +53,7 @@ The executor loads the workflow's definition **as it is now** (an edit made afte
 1. The trigger node publishes the payload under `trigger`.
 2. Each REAction renders its `params` (`{{ … }}`, see [api.md, section 8](api.md#8-workflows)), calls its connector, and publishes its outputs under its node id. A connector of an OAuth service (Gmail) asks for the access token of the **workflow's owner** (`ConnectionTokens` from `libs/oauth`, refreshed when needed). When the owner has disconnected the service, or it needs a new consent, the node fails with `The service gmail is not connected, or needs a new consent`.
 3. A condition evaluates to `{ result }` and the run follows its `then` or `else` edge.
-4. The first node that fails stops the run: the run is `failed`, with `error_node_id` and `error_message`. A REAction that takes longer than 30 seconds fails with `Timed out after 30s`. Only the error's message is kept.
+4. The first node that fails stops the run: the run is `failed`, with `error_node_id` and `error_message`. A REAction that takes longer than 30 seconds fails with `Timed out after 30s`, and its requests still waiting are cancelled (the connector's `signal`), so it doesn't act after its node failed. Only the error's message is kept.
 5. Every node that didn't run is `skipped`: the other branch, the nodes after a failure.
 
 Each node is written to `node_runs` as soon as it finishes (`seq` is its position in the run), so `GET /runs/{id}` can show a run in progress. Skipped nodes come last and have no times. There is no `running` node status: the run's own `running` says it.
