@@ -19,7 +19,7 @@ describe('CatalogController', () => {
       const catalog = catalogController.getCatalog();
 
       expect(catalog.version).toBe('1.0.0');
-      expect(catalog.services[0].id).toBe('gmail');
+      expect(catalog.services.map((s) => s.id)).toEqual(['timer', 'discord']);
       expect(catalog.conditionOperators).toHaveLength(9);
     });
   });

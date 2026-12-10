@@ -1,0 +1,100 @@
+# Worker
+
+The worker (`server/apps/worker/`) runs workflows in the background, whether or not a client is open. The API never calls a third party inside a request: it only stores workflows, and the worker does the rest.
+
+It does three things, each on its own clock (`worker.scheduler.ts`, with `@nestjs/schedule`):
+
+| Every | What | Code |
+|---|---|---|
+| 1 second | Takes pending runs and executes them | `runs/run-executor.ts`, `runs/run-queue.ts` |
+| 10 seconds | Polls the triggers of enabled workflows, and queues a run for each new event | `triggers/trigger-poller.ts` |
+| 1 minute | Fails the runs stuck in `running` | `runs/run-queue.ts` (`sweepStale`) |
+
+A round still going when the next one is due makes that one skip, so rounds never pile up.
+
+```mermaid
+flowchart LR
+  subgraph worker
+    poller[Trigger poller<br/>every 10 s]
+    executor[Run executor<br/>every 1 s]
+    sweeper[Sweeper<br/>every 1 min]
+  end
+  poller -- "poll(params, cursor)" --> connectors[libs/connectors]
+  poller -- "hook_events + pending run<br/>(one transaction)" --> runs[(runs)]
+  executor -- "claim<br/>FOR UPDATE SKIP LOCKED" --> runs
+  executor -- executeWorkflow --> engine[libs/engine]
+  engine -- reaction handlers --> connectors
+  executor -- "one row per node" --> nodeRuns[(node_runs)]
+  sweeper -- "running > 30 min → failed" --> runs
+```
+
+## The queue is the `runs` table
+
+A pending run is a job: there is no other queue (no Redis), as decided in [ADR 0001](adr/0001-backend-nestjs-typescript.md).
+
+- **Queuing** inserts a `runs` row with `status = 'pending'` and the trigger's payload. Being an insert, it shares the transaction of what caused it, so an event is never recorded without its run, nor the reverse.
+- **Claiming** takes the oldest pending run and marks it `running`, in one statement:
+
+  ```sql
+  UPDATE runs SET status = 'running', started_at = now()
+  WHERE id = (SELECT id FROM runs WHERE status = 'pending'
+              ORDER BY queued_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+  RETURNING id, workflow_id, trigger_payload;
+  ```
+
+  `SKIP LOCKED` makes two workers, or two claims of one worker, never take the same run.
+- Each worker executes up to `WORKER_CONCURRENCY` runs at a time (4 by default).
+- `RunQueue` is the only class that knows this. Waking the worker with `LISTEN`/`NOTIFY` instead of polling every second, or moving to another queue, would only change it.
+
+## Executing a run
+
+The executor loads the workflow's definition **as it is now** (an edit made after the run was queued applies to it), then runs it with `executeWorkflow` from `libs/engine`:
+
+1. The trigger node publishes the payload under `trigger`.
+2. Each REAction renders its `params` (`{{ … }}`, see [api.md, section 8](api.md#8-workflows)), calls its connector, and publishes its outputs under its node id.
+3. A condition evaluates to `{ result }` and the run follows its `then` or `else` edge.
+4. The first node that fails stops the run: the run is `failed`, with `error_node_id` and `error_message`. A REAction that takes longer than 30 seconds fails with `Timed out after 30s`. Only the error's message is kept.
+5. Every node that didn't run is `skipped`: the other branch, the nodes after a failure.
+
+Each node is written to `node_runs` as soon as it finishes (`seq` is its position in the run), so `GET /runs/{id}` can show a run in progress. Skipped nodes come last and have no times. There is no `running` node status: the run's own `running` says it.
+
+The engine (`libs/engine`) never touches the database: it returns what happened and announces each node through a callback. Writing is the worker's job. When that write fails (the database is unreachable), the run stops where it is and stays `running`; the sweeper fails it later. The REAction may already have run: it is never run again (no retry).
+
+## Polling triggers
+
+On each round, the poller takes every **enabled** workflow whose trigger has a poller (`workflow_triggers`), and for each one, in one transaction:
+
+1. Locks its `hook_state` row (created on the first poll) with `SKIP LOCKED`: a workflow another worker is polling is skipped this round.
+2. Calls the Action's poller with the trigger's `params` and the stored `cursor`.
+3. Inserts each event into `hook_events`. Its primary key `(workflow_id, event_key)` makes an event already seen insert nothing; only new events queue a run.
+4. Saves the new `cursor` and `last_polled_at`.
+
+A poller that throws rolls the transaction back and is logged; the workflow is polled again on the next round.
+
+The cursor starts afresh (the row is deleted) when the trigger changes (`PUT`) and when the workflow is disabled (`PATCH`). So a workflow enabled again doesn't fire for what happened while it was off.
+
+The Actions and their cursors are described in [connectors.md](connectors.md#timer).
+
+## Stuck runs
+
+A worker that stops in the middle of a run (crash, deployment) leaves it `running`. Once a minute, any run `running` for more than 30 minutes is marked `failed` with `Worker stopped during the run`. 30 minutes is above the longest possible run (50 nodes of 30 seconds). A run the sweeper failed stays failed, even if its worker finishes it after all.
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DATABASE_URL` | (required) | The PostgreSQL database, shared with the API |
+| `WORKER_CONCURRENCY` | `4` | Runs one worker executes at the same time |
+| `WORKER_PORT` | `8082` | Port of the worker's HTTP endpoint (health check only) |
+
+## Tests
+
+- `libs/engine`: the engine and the condition operators, without database or network.
+- `libs/connectors`: each connector, with `fetch` replaced.
+- `apps/worker/test/*.e2e-spec.ts`: the queue, the executor, the poller and the sweeper on the test database (`pnpm test:e2e`), with the real connectors and `fetch` replaced.
+
+## Not covered yet
+
+- `POST /workflows/{id}/test` and the `/runs` routes ([api.md, section 9](api.md#9-runs)).
+- Actions detected by webhooks.
+- Retries: a failed run stays `failed`.

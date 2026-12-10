@@ -3,7 +3,7 @@ import { z } from 'zod';
 /**
  * The shape of a workflow definition (docs/api.md, section 8). Ids are any string here:
  * their format, and everything else about the graph, is checked by the rules in
- * `workflow-validator.ts`, which only run once the shape is right.
+ * the API's `workflow-validator.ts`, which only run once the shape is right.
  */
 
 /** Canvas position of the builder: stored and returned as is, ignored by the engine. */

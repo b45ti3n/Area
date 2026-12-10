@@ -5,6 +5,9 @@ const envSchema = z.object({
   NODE_ENV: nodeEnvSchema,
   /** Port of the worker's HTTP endpoint. Differs from API_PORT so both run side by side. */
   WORKER_PORT: portSchema(8082),
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  /** How many runs one worker executes at the same time. */
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(4),
 });
 
 export type WorkerEnv = z.infer<typeof envSchema>;

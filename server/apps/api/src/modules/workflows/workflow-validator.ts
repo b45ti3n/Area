@@ -22,7 +22,7 @@ import {
   type WorkflowDefinition,
   type WorkflowEdge,
   type WorkflowNode,
-} from './workflow-definition.js';
+} from '@app/engine';
 
 /** A safety limit, not a structural one (docs/api.md, section 8). */
 export const MAX_NODES = 50;

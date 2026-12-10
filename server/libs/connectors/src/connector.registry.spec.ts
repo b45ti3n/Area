@@ -21,4 +21,18 @@ describe('ConnectorRegistry', () => {
       'The service discord has no reaction unknown',
     );
   });
+
+  it('returns the poller of a polled action', () => {
+    expect(registry.getPoller('timer', 'schedule')).toBeTypeOf('function');
+    expect(() => registry.getPoller('discord', 'send_message')).toThrow(
+      'The service discord has no polled action send_message',
+    );
+  });
+
+  it('lists the polled actions', () => {
+    expect(registry.polledActions()).toEqual([
+      ['timer', 'schedule'],
+      ['timer', 'every_n_minutes'],
+    ]);
+  });
 });

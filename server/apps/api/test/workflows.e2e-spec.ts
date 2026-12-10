@@ -1,5 +1,6 @@
 import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
+import { FIXTURE_CATALOG } from './fixture-catalog.js';
 import { createTestApp, type TestApp } from './test-app.js';
 
 const definition = (params: object = {}) => ({
@@ -33,7 +34,8 @@ describe('Workflows (e2e)', () => {
   const http = () => request(t.app.getHttpServer());
 
   beforeAll(async () => {
-    t = await createTestApp();
+    // Gmail needs a connection, so it shows what blockedBy and connection_required do.
+    t = await createTestApp({ catalog: FIXTURE_CATALOG });
   });
   beforeEach(async () => {
     await t.reset();
@@ -397,6 +399,82 @@ describe('Workflows (e2e)', () => {
         .patch(`/api/v1/workflows/${id}`, { enabled: false })
         .expect(200)
         .expect((response) => expect(response.body.enabled).toBe(false));
+    });
+  });
+
+  describe('services without a connection', () => {
+    const timerToDiscord = {
+      nodes: [
+        {
+          id: 'trigger',
+          type: 'trigger',
+          service: 'timer',
+          action: 'schedule',
+          params: {
+            days: ['monday'],
+            time: '08:00',
+            timezone: 'Europe/Paris',
+          },
+        },
+        {
+          id: 'node_1',
+          type: 'reaction',
+          service: 'discord',
+          reaction: 'send_message',
+          params: {
+            webhookUrl: 'https://discord.com/api/webhooks/1/abc',
+            content: 'Good morning, {{ trigger.date }}',
+          },
+        },
+      ],
+      edges: [{ from: 'trigger', to: 'node_1' }],
+    };
+
+    it('enables a timer and Discord workflow with nothing to connect', async () => {
+      const ada = await signedIn();
+      const response = await ada
+        .post('/api/v1/workflows', {
+          name: 'Morning',
+          definition: timerToDiscord,
+        })
+        .expect(201);
+      expect(response.body.blockedBy).toEqual([]);
+
+      await ada
+        .patch(`/api/v1/workflows/${response.body.id}`, { enabled: true })
+        .expect(200)
+        .expect((r) => expect(r.body).toMatchObject({ enabled: true }));
+    });
+
+    it('drops the hook cursor when the workflow is disabled, and only then', async () => {
+      const ada = await signedIn();
+      const { body } = await ada
+        .post('/api/v1/workflows', {
+          name: 'Morning',
+          definition: timerToDiscord,
+        })
+        .expect(201);
+      const id = body.id as string;
+      await ada.patch(`/api/v1/workflows/${id}`, { enabled: true }).expect(200);
+      await t.db.query(
+        `INSERT INTO hook_state (workflow_id, cursor) VALUES ($1, '{"checkedUntil": "x"}')`,
+        [id],
+      );
+      const hookStates = async () =>
+        (
+          await t.db.query('SELECT 1 FROM hook_state WHERE workflow_id = $1', [
+            id,
+          ])
+        ).rowCount;
+
+      await ada
+        .patch(`/api/v1/workflows/${id}`, { name: 'Renamed' })
+        .expect(200);
+      expect(await hookStates()).toBe(1);
+      await ada
+        .patch(`/api/v1/workflows/${id}`, { enabled: false })
+        .expect(200);
+      expect(await hookStates()).toBe(0);
     });
   });
 

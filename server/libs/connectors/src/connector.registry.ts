@@ -1,8 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import type { Connector, ReactionHandler } from './connector.types.js';
-import { discordConnector } from './discord.connector.js';
+import type {
+  ActionPoller,
+  Connector,
+  ReactionHandler,
+} from './connector.types.js';
+import { discordConnector } from './discord/discord.connector.js';
+import { timerConnector } from './timer/timer.connector.js';
 
-const CONNECTORS: Connector[] = [discordConnector];
+const CONNECTORS: Connector[] = [discordConnector, timerConnector];
 
 @Injectable()
 export class ConnectorRegistry {
@@ -19,6 +24,11 @@ export class ConnectorRegistry {
     }
   }
 
+  /** Every connector, to compare with the catalogue. */
+  list(): Connector[] {
+    return [...this.connectors.values()];
+  }
+
   get(serviceId: string): Connector {
     const connector = this.connectors.get(serviceId);
     if (!connector) {
@@ -33,5 +43,25 @@ export class ConnectorRegistry {
       throw new Error(`The service ${serviceId} has no reaction ${reactionId}`);
     }
     return reaction;
+  }
+
+  getPoller(serviceId: string, actionId: string): ActionPoller {
+    const poller = this.get(serviceId).actions?.[actionId];
+    if (!poller) {
+      throw new Error(
+        `The service ${serviceId} has no polled action ${actionId}`,
+      );
+    }
+    return poller;
+  }
+
+  /** `[serviceId, actionId]` of every Action detected by polling. */
+  polledActions(): [string, string][] {
+    return this.list().flatMap((connector) =>
+      Object.keys(connector.actions ?? {}).map((actionId): [string, string] => [
+        connector.serviceId,
+        actionId,
+      ]),
+    );
   }
 }
