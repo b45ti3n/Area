@@ -948,7 +948,7 @@ Not needed for the MVP if every Action polls.
 | `/api/health/live` | The process answers | Docker Compose `healthcheck`, restarts |
 | `/api/health/ready` | Database reachable, migrations applied, worker heartbeat recent | Load balancer, the mobile app's "check server address" button |
 
-`200 { "status": "ok", "checks": { … } }` or `503` with the failing check.
+`/api/health/live` answers `200 { "status": "ok" }`; the Dockerfile's `HEALTHCHECK` calls it. `/api/health/ready` will answer `200 { "status": "ok", "checks": { … } }` or `503` with the failing check. It isn't built yet: the worker has no heartbeat to check.
 
 ## 11. Schema changes this API needs
 

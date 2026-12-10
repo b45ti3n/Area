@@ -23,7 +23,7 @@ This document explains how the application server stack was chosen: what the ser
 | HTTP adapter | Express (`@nestjs/platform-express`) | In place, can be swapped (see [section 8](#8-the-resulting-stack)) |
 | API description | `@nestjs/swagger`, OpenAPI served at `/api` | In place |
 | Persistence | PostgreSQL 16 with Drizzle ORM and drizzle-kit migrations | In place |
-| Logging | pino through `nestjs-pino` | Dependency installed, not wired yet |
+| Logging | pino through `nestjs-pino` | Chosen, installed when it's wired |
 | Configuration | `@nestjs/config`, environment validated with Zod at startup | In place |
 | Background jobs | Queue in PostgreSQL (`FOR UPDATE SKIP LOCKED`, or pg-boss) | Planned |
 | Tests, lint, build | Vitest, oxlint (type-aware), Prettier, Nest CLI with rspack, pnpm | In place, run in CI |
@@ -148,7 +148,7 @@ Same language and good docs, but no structure (C7) and no worker model (C4). Nes
 | Scheduling (polling hooks) | `@nestjs/schedule` in the worker, with a lock so one instance polls | N3 | Planned |
 | Authentication | Local accounts: argon2id passwords (`@node-rs/argon2`), JWT access tokens (`@nestjs/jwt`, HS256), one global guard with `@Public()` routes, emails through `@nestjs/mail`. OIDC: `openid-client` | N2 | Local accounts in place, OIDC planned |
 | Configuration | `@nestjs/config`, from environment variables, validated with Zod at startup | Secrets never in the repository; the API refuses to start with a missing or wrong variable | In place |
-| Logging | pino (`nestjs-pino`, `pino-http`) | Structured JSON logs; tokens redacted | Installed, not wired |
+| Logging | pino (`nestjs-pino`, `pino-http`) | Structured JSON logs; tokens redacted | Chosen, not installed yet |
 | Tests | Vitest (unit beside the code, e2e in `test/`), Supertest | Nest 12 default; fast | In place |
 | Lint and format | oxlint `--type-aware`, Prettier | Fast type-aware linting | In place |
 | Build | Nest CLI with rspack | Monorepo build per app | In place |

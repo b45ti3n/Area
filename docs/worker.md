@@ -2,13 +2,14 @@
 
 The worker (`server/apps/worker/`) runs workflows in the background, whether or not a client is open. The API never calls a third party inside a request: it only stores workflows, and the worker does the rest.
 
-It does three things, each on its own clock (`worker.scheduler.ts`, with `@nestjs/schedule`):
+It does four things, each on its own clock (`worker.scheduler.ts`, with `@nestjs/schedule`):
 
 | Every | What | Code |
 |---|---|---|
 | 1 second | Takes pending runs and executes them | `runs/run-executor.ts`, `runs/run-queue.ts` |
 | 10 seconds | Polls the triggers of enabled workflows, and queues a run for each new event | `triggers/trigger-poller.ts` |
 | 1 minute | Fails the runs stuck in `running` | `runs/run-queue.ts` (`sweepStale`) |
+| 1 hour | Deletes the rows nothing will read again | `cleanup/expired-rows.ts` |
 
 A round still going when the next one is due makes that one skip, so rounds never pile up.
 
@@ -18,6 +19,7 @@ flowchart LR
     poller[Trigger poller<br/>every 10 s]
     executor[Run executor<br/>every 1 s]
     sweeper[Sweeper<br/>every 1 min]
+    cleanup[Cleanup<br/>every 1 h]
   end
   poller -- "poll(params, cursor)" --> connectors[libs/connectors]
   poller -- "hook_events + pending run<br/>(one transaction)" --> runs[(runs)]
@@ -26,6 +28,7 @@ flowchart LR
   engine -- reaction handlers --> connectors
   executor -- "one row per node" --> nodeRuns[(node_runs)]
   sweeper -- "running > 30 min → failed" --> runs
+  cleanup -- "delete expired rows" --> expired[(hook_events, oauth_flows,<br/>refresh_tokens, email tokens)]
 ```
 
 ## The queue is the `runs` table
@@ -82,6 +85,17 @@ On `SIGTERM` or `SIGINT`, the worker stops claiming runs at once, lets the runs 
 ## Stuck runs
 
 A worker that stops in the middle of a run (crash, deployment, or a shutdown cut short) leaves it `running`. Once a minute, any run `running` for more than 30 minutes is marked `failed` with `Worker stopped during the run`. 30 minutes is above the longest possible run (50 nodes of 30 seconds). A run the sweeper failed stays failed, even if its worker finishes it after all.
+
+## Cleanup
+
+Once an hour, the worker deletes:
+
+| Table | Rows |
+|---|---|
+| `hook_events` | Older than 7 days (`HOOK_EVENT_RETENTION_DAYS`). A poller must not return an event older than that, see [connectors.md](connectors.md) |
+| `oauth_flows` | Expired: a sign-in or a connection not finished in time |
+| `refresh_tokens` | Whole families whose newest token has expired. Until then, the old tokens stay, so that one presented again still revokes its family |
+| `email_verification_tokens` | Used or expired. Such a link gets the same answer as an unknown one |
 
 ## Configuration
 

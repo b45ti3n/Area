@@ -48,7 +48,7 @@ COPY --from=build /app/dist/apps/api ./dist/apps/api
 ENV API_PORT=8080
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-    CMD node -e "fetch('http://127.0.0.1:' + process.env.API_PORT + '/api/docs-json').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+    CMD node -e "fetch('http://127.0.0.1:' + process.env.API_PORT + '/api/health/live').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 CMD ["node", "dist/apps/api/main.js"]
 
 FROM runtime AS worker

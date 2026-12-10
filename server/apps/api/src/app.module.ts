@@ -6,6 +6,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { DatabaseModule } from '@app/database';
 import { ROOT_ENV_FILE } from '@app/shared';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { HealthModule } from './modules/health/health.module.js';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter.js';
 import { RATE_LIMITS } from './common/guards/rate-limit.guard.js';
 import { SchemaValidationPipe } from './common/pipes/schema-validation.pipe.js';
@@ -36,6 +37,7 @@ import { ServicesModule } from './services/services.module.js';
     AuthModule,
     UsersModule,
     CatalogModule,
+    HealthModule,
     WorkflowsModule,
     ServicesModule,
   ],

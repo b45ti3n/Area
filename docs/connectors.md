@@ -40,6 +40,7 @@ type Connector = {
 | Poller input | The trigger's `params`, the `cursor` the poller returned last time (`null` on the first poll after the workflow was enabled or its trigger changed), and the current time |
 | Poller output | The new events and the cursor to keep. Each event has a `key`, unique for the workflow (the same key never starts two runs), and a `payload` with the Action's `outputs`, which becomes `trigger` in the run |
 | Poller failure | The poller throws. Nothing is recorded, and the worker polls again on its next round |
+| Event age | Keys are kept 7 days (see [worker.md](worker.md#cleanup)): a poller never returns an event older than that, or it would start a second run. Moving its `cursor` forward is enough |
 
 The catalogue and the connectors must agree: every Action and REAction of the catalogue has its code, and every poller and handler has its catalogue entry, and a service has `auth` exactly when the catalogue says `oauth2`, with the same provider. `catalog-connectors.spec.ts` (in `server/apps/api/src/modules/catalog/`) fails when they don't.
 
