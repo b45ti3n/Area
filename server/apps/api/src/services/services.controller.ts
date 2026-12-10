@@ -1,10 +1,13 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
   Post,
+  Query,
+  Redirect,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -14,8 +17,9 @@ import {
 } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '../auth/guard/authenticated-request.js';
 import { CurrentUser } from '../auth/guard/current-user.decorator.js';
+import { Public } from '../auth/guard/public.decorator.js';
 import { type AuthorizeInput, authorizeSchema } from './services.schemas.js';
-import { ServicesService } from './services.service.js';
+import { type CallbackQuery, ServicesService } from './services.service.js';
 
 @ApiTags('services')
 @ApiBearerAuth()
@@ -40,5 +44,23 @@ export class ServicesController {
       body.client,
     );
     return { authorizationUrl };
+  }
+
+  @Public()
+  @Get(':serviceId/connection/callback')
+  @Redirect()
+  @ApiOperation({
+    summary:
+      'Called by the provider: store the tokens, then go back to the client',
+  })
+  @ApiResponse({
+    status: 302,
+    description: 'To the services page of the client',
+  })
+  async callback(
+    @Param('serviceId') serviceId: string,
+    @Query() query: CallbackQuery,
+  ): Promise<{ url: string }> {
+    return { url: await this.services.callback(serviceId, query) };
   }
 }
