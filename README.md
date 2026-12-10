@@ -148,6 +148,7 @@ TODO: the features selected from the catalogue, with the owner of each one and w
 | Workflow model and failure semantics | How workflows run and what happens when they fail | TODO |
 | [Data model](docs/data-model.md) | Tables, relations, design and security choices, how external identities are linked to local users, how to change the schema | Available |
 | [Connectors](docs/connectors.md) | Connector contract, lifecycle, rules, existing connectors, how to add one | Available |
+| [Worker](docs/worker.md) | How workflows run: the run queue, trigger polling, the engine, stuck runs | Available |
 | [OAuth2 connections](docs/oauth.md) | Connecting a service with OAuth2, token encryption, token refresh, Google setup | Available |
 | `HOWTOCONTRIBUTE.md` | How to add a Service, an Action, a REAction or a workflow node | TODO |
 | Accessibility audit report | Method, tools, screens, findings (WCAG AA) | TODO |

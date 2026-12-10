@@ -1,22 +1,23 @@
-import { ApiError } from '../common/errors/api-error.js';
-import { decrypt, encrypt } from '../common/token-cipher.js';
-import type { Env } from '../config/env.validation.js';
+import { ConnectorRegistry } from '@app/connectors';
+import {
+  ConnectionRequiredError,
+  ProviderUnavailableError,
+} from './connection-errors.js';
 import { ConnectionTokens } from './connection-tokens.js';
 import type {
   Connection,
   ConnectionsRepository,
 } from './connections.repository.js';
-import {
-  type GoogleOAuthClient,
-  GoogleOAuthError,
-} from './google/google-oauth.client.js';
-import { testConfig } from './testing-config.js';
+import { OAuthProviderError } from './oauth-provider.js';
+import type { OAuthProviders } from './oauth-providers.js';
+import { testOAuthConfig } from './testing-config.js';
+import { decrypt, encrypt } from './token-cipher.js';
 
 const HOUR = 60 * 60 * 1000;
 
 describe('ConnectionTokens', () => {
-  const config = testConfig();
-  const key = config.get('TOKEN_ENCRYPTION_KEY' as keyof Env) as Buffer;
+  const config = testOAuthConfig();
+  const key = config.get('TOKEN_ENCRYPTION_KEY', { infer: true });
 
   let connection: Connection;
   let repository: {
@@ -53,9 +54,16 @@ describe('ConnectionTokens', () => {
         scopes: [],
       })),
     };
+    const providers = {
+      get: (id: string) => {
+        expect(id).toBe('google');
+        return google;
+      },
+    };
     tokens = new ConnectionTokens(
       repository as unknown as ConnectionsRepository,
-      google as unknown as GoogleOAuthClient,
+      new ConnectorRegistry(),
+      providers as unknown as OAuthProviders,
       config,
     );
   });
@@ -93,22 +101,22 @@ describe('ConnectionTokens', () => {
 
   it('marks the connection needs_reauth when Google refuses the refresh token', async () => {
     connection.accessExpiresAt = new Date(Date.now() - 1000);
-    google.refresh.mockRejectedValue(new GoogleOAuthError('invalid_grant'));
+    google.refresh.mockRejectedValue(new OAuthProviderError('invalid_grant'));
 
-    await expect(
-      tokens.getAccessToken('user-1', 'gmail'),
-    ).rejects.toMatchObject({ status: 409, code: 'connection_required' });
+    await expect(tokens.getAccessToken('user-1', 'gmail')).rejects.toThrow(
+      new ConnectionRequiredError('gmail'),
+    );
     expect(repository.markNeedsReauth).toHaveBeenCalledWith('connection-1');
     expect(repository.updateTokens).not.toHaveBeenCalled();
   });
 
-  it('answers provider_error and keeps the connection when Google is down', async () => {
+  it('throws ProviderUnavailableError and keeps the connection when Google is down', async () => {
     connection.accessExpiresAt = new Date(Date.now() - 1000);
-    google.refresh.mockRejectedValue(new GoogleOAuthError('http_503'));
+    google.refresh.mockRejectedValue(new OAuthProviderError('http_503'));
 
     await expect(
       tokens.getAccessToken('user-1', 'gmail'),
-    ).rejects.toMatchObject({ status: 502, code: 'provider_error' });
+    ).rejects.toBeInstanceOf(ProviderUnavailableError);
     expect(repository.markNeedsReauth).not.toHaveBeenCalled();
   });
 
@@ -118,7 +126,7 @@ describe('ConnectionTokens', () => {
 
     await expect(
       tokens.getAccessToken('user-1', 'gmail'),
-    ).rejects.toBeInstanceOf(ApiError);
+    ).rejects.toBeInstanceOf(ConnectionRequiredError);
     expect(repository.markNeedsReauth).toHaveBeenCalledWith('connection-1');
     expect(google.refresh).not.toHaveBeenCalled();
   });
@@ -127,12 +135,12 @@ describe('ConnectionTokens', () => {
     repository.find.mockResolvedValueOnce(undefined);
     await expect(
       tokens.getAccessToken('user-1', 'gmail'),
-    ).rejects.toMatchObject({ code: 'connection_required' });
+    ).rejects.toBeInstanceOf(ConnectionRequiredError);
 
     connection.status = 'needs_reauth';
     await expect(
       tokens.getAccessToken('user-1', 'gmail'),
-    ).rejects.toMatchObject({ code: 'connection_required' });
+    ).rejects.toBeInstanceOf(ConnectionRequiredError);
     expect(google.refresh).not.toHaveBeenCalled();
   });
 });

@@ -644,12 +644,23 @@ describe('createDefinitionValidator', () => {
     const real = createDefinitionValidator(CATALOG);
     const result = real(
       chain(
-        trigger(),
-        sendEmail('node_1', {
-          to: '{{ trigger.from }}',
-          subject: 's',
-          body: 'b',
-        }),
+        {
+          id: 'trigger',
+          type: 'trigger',
+          service: 'timer',
+          action: 'every_n_minutes',
+          params: { minutes: 5 },
+        },
+        {
+          id: 'node_1',
+          type: 'reaction',
+          service: 'discord',
+          reaction: 'send_message',
+          params: {
+            webhookUrl: 'https://discord.com/api/webhooks/1/abc',
+            content: 'Fired at {{ trigger.firedAt }}',
+          },
+        },
       ),
     );
     expect(result.valid).toBe(true);

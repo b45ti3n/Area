@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ApiError } from '../../common/errors/api-error.js';
 import { CatalogService } from '../catalog/catalog.service.js';
-import type { WorkflowDefinition } from './workflow-definition.js';
+import type { WorkflowDefinition } from '@app/engine';
 import {
   createDefinitionValidator,
   type DefinitionCheck,
