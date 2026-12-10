@@ -16,6 +16,10 @@ const envSchema = z
       .refine((key) => key.length === 32, {
         message: 'TOKEN_ENCRYPTION_KEY must be 32 bytes encoded in base64',
       }),
+    /** OAuth client of the Google Cloud project, used to connect Gmail. */
+    GOOGLE_CLIENT_ID: z.string().min(1),
+    /** Secret of that OAuth client. */
+    GOOGLE_CLIENT_SECRET: z.string().min(1),
     /** Origin of the web client, used in the links sent by email. */
     WEB_URL: z.url().transform((url) => url.replace(/\/+$/, '')),
     MAIL_FROM: z.string().min(1),

@@ -24,5 +24,7 @@ export function loadTestEnv(): string {
   process.env.TOKEN_ENCRYPTION_KEY ??= Buffer.alloc(32, 1).toString('base64');
   process.env.WEB_URL ??= 'http://localhost:8081';
   process.env.MAIL_FROM ??= 'AREA <no-reply@localhost>';
+  process.env.GOOGLE_CLIENT_ID ??= 'test-google-client-id';
+  process.env.GOOGLE_CLIENT_SECRET ??= 'test-google-client-secret';
   return url;
 }
