@@ -70,8 +70,8 @@ sequenceDiagram
 
 | Service | Auth | Actions | REActions | File |
 |---|---|---|---|---|
-| Timer | None | `schedule`, `every_n_minutes` | | `timer.connector.ts` |
-| Discord | None: the user gives a channel webhook URL | | `send_message`, `edit_message` | `discord.connector.ts` |
+| Timer | None | `schedule`, `every_n_minutes` | | `timer/timer.connector.ts` |
+| Discord | None: the user gives a channel webhook URL | | `send_message`, `edit_message` | `discord/discord.connector.ts` |
 
 ### Timer
 
@@ -99,10 +99,10 @@ Built in: no third party. The worker polls both Actions every 10 seconds (see [w
 
 ## Adding a connector
 
-1. Write `<service>.connector.ts` in `server/libs/connectors/src/`: a `Connector` whose `serviceId` and REAction ids match the catalogue.
+1. Write `<service>/<service>.connector.ts` in `server/libs/connectors/src/`, one folder per service: a `Connector` whose `serviceId` and REAction ids match the catalogue.
 2. Add it to the `CONNECTORS` list in `connector.registry.ts`.
 3. Describe the service in the catalogue (`server/apps/api/src/modules/catalog/catalog.data.ts`) if it is not there yet.
-4. Write `<service>.connector.spec.ts`. Replace `fetch` with a mock (`vi.stubGlobal('fetch', ...)`): tests never call the real service.
+4. Write `<service>/<service>.connector.spec.ts` beside it. Replace `fetch` with a mock (`vi.stubGlobal('fetch', ...)`): tests never call the real service.
 
 ## Not covered yet
 

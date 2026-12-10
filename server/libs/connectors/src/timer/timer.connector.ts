@@ -1,6 +1,6 @@
 import { Cron } from 'croner';
 import { z } from 'zod';
-import type { Connector, TriggerEvent } from './connector.types.js';
+import type { Connector, TriggerEvent } from '../connector.types.js';
 
 /**
  * The built-in `timer` service: Actions that fire at given times, without any third party.

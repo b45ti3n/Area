@@ -4,8 +4,8 @@ import type {
   Connector,
   ReactionHandler,
 } from './connector.types.js';
-import { discordConnector } from './discord.connector.js';
-import { timerConnector } from './timer.connector.js';
+import { discordConnector } from './discord/discord.connector.js';
+import { timerConnector } from './timer/timer.connector.js';
 
 const CONNECTORS: Connector[] = [discordConnector, timerConnector];
 

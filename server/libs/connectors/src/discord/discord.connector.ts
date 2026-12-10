@@ -1,4 +1,4 @@
-import type { Connector } from './connector.types.js';
+import type { Connector } from '../connector.types.js';
 
 const DISCORD_HOSTS = ['discord.com', 'discordapp.com'];
 
