@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Env } from '../config/env.js';
+import type { Env } from '../../config/env.js';
 import { GOOGLE_OAUTH } from './google.oauth.js';
 
 /** Tokens given by Google, with the absolute time the access token stops working. */

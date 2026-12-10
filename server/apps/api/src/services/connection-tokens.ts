@@ -4,7 +4,7 @@ import { ApiError } from '../common/api-error.js';
 import { decrypt, encrypt, TOKEN_KEY_ID } from '../common/token-cipher.js';
 import type { Env } from '../config/env.js';
 import { ConnectionsRepository } from './connections.repository.js';
-import { GoogleOAuthClient, GoogleOAuthError } from './google-oauth.client.js';
+import { GoogleOAuthClient, GoogleOAuthError } from './google/google-oauth.client.js';
 
 /** Refresh a bit before the real expiry, so the token does not expire during the call. */
 const EXPIRY_MARGIN_MS = 60 * 1000;

@@ -5,7 +5,7 @@ import type { ConnectionsRepository } from './connections.repository.js';
 import {
   type GoogleOAuthClient,
   GoogleOAuthError,
-} from './google-oauth.client.js';
+} from './google/google-oauth.client.js';
 import type {
   OAuthFlow,
   OAuthFlowsRepository,

@@ -1,5 +1,5 @@
 import { GoogleOAuthClient, GoogleOAuthError } from './google-oauth.client.js';
-import { testConfig } from './testing-config.js';
+import { testConfig } from '../testing-config.js';
 
 function answer(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status });

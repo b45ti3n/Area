@@ -9,7 +9,7 @@ import type {
 import {
   type GoogleOAuthClient,
   GoogleOAuthError,
-} from './google-oauth.client.js';
+} from './google/google-oauth.client.js';
 import { testConfig } from './testing-config.js';
 
 const HOUR = 60 * 60 * 1000;
