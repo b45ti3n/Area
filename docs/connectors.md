@@ -77,5 +77,5 @@ sequenceDiagram
 ## Not covered yet
 
 - **Actions.** The contract only has REActions. Detecting Actions (webhooks and polling, `hook_state`, `hook_events`) will extend it in the hook issues.
-- **OAuth.** Connectors that need the user's tokens will receive them as an argument (see #52), still without reading the database.
+- **OAuth.** Connectors that need the user's tokens will receive them as an argument, still without reading the database. The caller gets a working token from `ConnectionTokens.getAccessToken` (see [oauth.md](oauth.md#refreshing-the-access-token)).
 - **The catalogue does not list Discord yet.** Until it does, clients cannot offer `send_message`.
