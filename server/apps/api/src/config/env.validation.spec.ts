@@ -8,6 +8,9 @@ const valid = {
   MAIL_FROM: 'AREA <no-reply@localhost>',
   GOOGLE_CLIENT_ID: 'client-id',
   GOOGLE_CLIENT_SECRET: 'client-secret',
+  DISCORD_CLIENT_ID: 'discord-client-id',
+  DISCORD_CLIENT_SECRET: 'discord-client-secret',
+  DISCORD_BOT_TOKEN: 'discord-bot-token',
 };
 
 describe('validateEnv', () => {

@@ -8,6 +8,9 @@ const REQUIRED = {
   TOKEN_ENCRYPTION_KEY: KEY.toString('base64'),
   GOOGLE_CLIENT_ID: 'id',
   GOOGLE_CLIENT_SECRET: 'secret',
+  DISCORD_CLIENT_ID: 'discord-id',
+  DISCORD_CLIENT_SECRET: 'discord-secret',
+  DISCORD_BOT_TOKEN: 'bot-token',
 };
 
 describe('worker validateEnv', () => {
@@ -17,9 +20,13 @@ describe('worker validateEnv', () => {
       WORKER_PORT: 8082,
       DATABASE_URL,
       WORKER_CONCURRENCY: 4,
+      DISCORD_GATEWAY_ENABLED: true,
       TOKEN_ENCRYPTION_KEY: KEY,
       GOOGLE_CLIENT_ID: 'id',
       GOOGLE_CLIENT_SECRET: 'secret',
+      DISCORD_CLIENT_ID: 'discord-id',
+      DISCORD_CLIENT_SECRET: 'discord-secret',
+      DISCORD_BOT_TOKEN: 'bot-token',
     });
   });
 

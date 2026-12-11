@@ -517,9 +517,10 @@ The machine-readable description of what the server offers. The clients build th
 | Field | Meaning |
 |---|---|
 | `auth.type` | `oauth2`: the user must connect the service ([section 7](#7-services-of-the-user)). `none`: subscribing is enough |
-| `detection` | `polling` or `webhook`: how the hook detects the Action. Shown to the user ("checked every 5 minutes") |
+| `detection` | `polling` or `webhook`: how the hook detects the Action. `webhook` means the service pushes the event as it happens (Discord's Gateway), with no polling. Shown to the user ("checked every 5 minutes", "instant") |
 | `params` | A JSON Schema for the node's parameters. The builder draws its form from it; the server validates against it when saving |
 | `params.*.x-options` | When set (for example `"channels"`), the builder fetches the choices from `/services/{serviceId}/options/channels` |
+| `params.*.x-options-params` | The sibling params the choices depend on, sent in that request's query: `["guildId"]` gives `/services/discord/options/channels?guildId=1180…`. The builder fetches again when one of them changes |
 | `params.*.x-multiline` | Hint for the builder: show a text area |
 | `outputs` | The keys the node publishes. Later nodes may reference only these: `{{ trigger.subject }}`, `{{ node_2.messageId }}` |
 | `example` | A sample output of the Action, used by the builder's preview and by `/workflows/{id}/test` |
@@ -627,7 +628,7 @@ Always allowed, even if workflows use the service: a user who wants to cut AREA'
 
 ### `GET /services/{serviceId}/options/{optionsId}`
 
-Choices for a parameter that refers to something in the user's account, such as a Discord channel or a Drive folder. `optionsId` comes from `x-options` in the catalogue. `?q=` filters by name.
+Choices for a parameter that refers to something in the user's account, such as a Discord channel or a Drive folder. `optionsId` comes from `x-options` in the catalogue. `?q=` filters by label, case ignored. The params named by `x-options-params` go in the query too (`?guildId=…`). The choices are read from the service with the user's connection (the connector's `options`, see [connectors.md](connectors.md#contract)).
 
 ```json
 [ { "value": "1180…", "label": "#general" }, { "value": "1181…", "label": "#alerts" } ]
@@ -636,9 +637,13 @@ Choices for a parameter that refers to something in the user's account, such as 
 | Status | `code` | When |
 |---|---|---|
 | 200 | | Choices |
+| 403 | `forbidden` | The user lacks a permission at the service (Manage Server for a Discord server's channels) |
 | 404 | `not_found` | Unknown service or options id |
 | 409 | `connection_required` | The service is not connected, or `needs_reauth` |
+| 422 | `validation_failed` | A param of `x-options-params` is missing or malformed |
 | 502 | `provider_error` | The provider failed or refused |
+
+Discord offers `guilds` (servers the user manages and the bot is in), `channels` and `voice_channels` (`?guildId=` required).
 
 ## 8. Workflows
 
@@ -678,7 +683,7 @@ A workflow is a graph: a list of nodes and a list of edges. It is stored as is i
       "type": "reaction",
       "service": "discord",
       "reaction": "send_message",
-      "params": { "channel": "1181…", "content": "Urgent mail saved: {{ node_1.fileUrl }}" }
+      "params": { "guildId": "1180…", "channelId": "1181…", "content": "Urgent mail saved: {{ node_1.fileUrl }}" }
     },
     {
       "id": "node_3",
@@ -944,7 +949,7 @@ For services that push events instead of being polled (for example GitHub). The 
 
 `401` if the signature is missing or wrong, `404` if the service does not use webhooks.
 
-Not needed for the MVP if every Action polls.
+Not built: no Action needs it yet. Discord pushes its events over its Gateway, a websocket the worker opens, not to this route ([worker.md](worker.md#pushed-actions-discord)).
 
 ### `GET /api/health/live` and `GET /api/health/ready` (SYS-HEALTH)
 

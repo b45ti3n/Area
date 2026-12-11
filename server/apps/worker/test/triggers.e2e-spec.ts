@@ -10,7 +10,8 @@ const reaction = {
   service: 'discord',
   reaction: 'send_message',
   params: {
-    webhookUrl: 'https://discord.com/api/webhooks/1/abc',
+    guildId: '1180000000000000000',
+    channelId: '1180000000000000001',
     content: 'Hi',
   },
 };

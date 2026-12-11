@@ -401,7 +401,7 @@ describe('Workflows (e2e)', () => {
     });
   });
 
-  describe('services without a connection', () => {
+  describe('a timer and Discord workflow', () => {
     const timerToDiscord = {
       nodes: [
         {
@@ -421,7 +421,8 @@ describe('Workflows (e2e)', () => {
           service: 'discord',
           reaction: 'send_message',
           params: {
-            webhookUrl: 'https://discord.com/api/webhooks/1/abc',
+            guildId: '1180000000000000000',
+            channelId: '1180000000000000001',
             content: 'Good morning, {{ trigger.date }}',
           },
         },
@@ -429,7 +430,7 @@ describe('Workflows (e2e)', () => {
       edges: [{ from: 'trigger', to: 'node_1' }],
     };
 
-    it('enables a timer and Discord workflow with nothing to connect', async () => {
+    it('enables once Discord is connected: the bot acts for the owner', async () => {
       const ada = await signedIn();
       const response = await ada
         .post('/api/v1/workflows', {
@@ -437,8 +438,12 @@ describe('Workflows (e2e)', () => {
           definition: timerToDiscord,
         })
         .expect(201);
-      expect(response.body.blockedBy).toEqual([]);
+      expect(response.body.blockedBy).toEqual(['discord']);
+      await ada
+        .patch(`/api/v1/workflows/${response.body.id}`, { enabled: true })
+        .expect(409);
 
+      await connect(ada.id, 'discord');
       await ada
         .patch(`/api/v1/workflows/${response.body.id}`, { enabled: true })
         .expect(200)
@@ -447,6 +452,7 @@ describe('Workflows (e2e)', () => {
 
     it('drops the hook cursor when the workflow is disabled, and only then', async () => {
       const ada = await signedIn();
+      await connect(ada.id, 'discord');
       const { body } = await ada
         .post('/api/v1/workflows', {
           name: 'Morning',

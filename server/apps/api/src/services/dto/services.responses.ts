@@ -23,3 +23,13 @@ export const userServicesSchema = z.array(userServiceSchema);
 export const authorizationSchema = z.object({
   authorizationUrl: z.url().describe('Consent page of the provider, to open'),
 });
+
+/** Answer of `GET /services/{serviceId}/options/{optionsId}`. */
+export const serviceOptionsSchema = z.array(
+  z
+    .object({
+      value: z.string().describe('What the param gets, such as an id'),
+      label: z.string().describe('What the user sees, such as #general'),
+    })
+    .meta({ id: 'ServiceOption' }),
+);

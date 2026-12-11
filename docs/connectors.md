@@ -18,10 +18,25 @@ type ActionPoller = (
   now: Date,
 ) => Promise<{ events: { key: string; payload: Record<string, unknown> }[]; cursor: unknown }>;
 
+type PushEvent = { type: string; key: string; scope: string; data: Record<string, unknown> };
+
+type ActionListener = {
+  events: string[];                                       // the PushEvent types it listens to
+  match(params: Record<string, unknown>, event: PushEvent): { key: string; payload: Record<string, unknown> } | null;
+};
+
+type OwnerContext = { accessToken(): Promise<string>; signal: AbortSignal };
+
 type Connector = {
   serviceId: string;                          // the service's id in the catalogue: 'discord'
-  auth?: { provider: 'google'; scopes: string[] }; // only for services connected with OAuth
+  auth?: { provider: 'google' | 'discord'; scopes: string[] }; // only for services connected with OAuth
   actions?: Record<string, ActionPoller>;     // one poller per polled Action id: { schedule: ... }
+  listeners?: Record<string, ActionListener>; // one listener per pushed Action id: { new_message: ... }
+  push?: {                                    // present exactly when `listeners` is
+    scopeParam: string;                       // the trigger param an event's `scope` must equal: 'guildId'
+    canWatch(scope: string, context: OwnerContext): Promise<boolean>;
+  };
+  options?: Record<string, (query: Record<string, string>, context: OwnerContext) => Promise<{ value: string; label: string }[]>>;
   reactions: Record<string, ReactionHandler>; // one handler per REAction id: { send_message: ... }
 };
 ```
@@ -41,8 +56,14 @@ type Connector = {
 | Poller output | The new events and the cursor to keep. Each event has a `key`, unique for the workflow (the same key never starts two runs), and a `payload` with the Action's `outputs`, which becomes `trigger` in the run |
 | Poller failure | The poller throws. Nothing is recorded, and the worker polls again on its next round |
 | Event age | Keys are kept 7 days (see [worker.md](worker.md#cleanup)): a poller never returns an event older than that, or it would start a second run. Moving its `cursor` forward is enough |
+| `listeners` | One listener per Action the service **pushes** (catalogue `detection: 'webhook'`): nothing is polled. Something outside the connector (the worker's Discord Gateway connection) receives the service's events and turns them into `PushEvent`s. `key` is unique for the occurrence and stays the same when the service delivers it again; `scope` routes it |
+| Listener input | The trigger's `params` and an event of one of its `events` types, whose `scope` equals `params[push.scopeParam]` |
+| Listener output | The trigger event, `key` and `payload` as for a poller, or `null` when the event doesn't pass the trigger's filters |
+| `push.canWatch` | Whether the workflow's owner may watch a scope, asked with their connection. Without it, naming someone else's scope (a Discord server id) in a trigger would read its events. The worker keeps the answer 5 minutes |
+| `options` | The choices of the catalogue's `x-options` params, read with the owner's connection: `GET /services/{serviceId}/options/{optionsId}` ([api.md, section 7](api.md#get-servicesserviceidoptionsoptionsid)). `query` holds the params named by `x-options-params`. Throws `OptionsQueryError` for a bad query (`422`), `PermissionDeniedError` when the owner lacks a permission (`403`) |
+| App secrets | Secrets of AREA itself, not of a user (the Discord bot token), come from the environment through `ConnectorsModule` (`CONNECTOR_SECRETS`) when the registry is built. A connector never reads `process.env` |
 
-The catalogue and the connectors must agree: every Action and REAction of the catalogue has its code, and every poller and handler has its catalogue entry, and a service has `auth` exactly when the catalogue says `oauth2`, with the same provider. `catalog-connectors.spec.ts` (in `server/apps/api/src/modules/catalog/`) fails when they don't.
+The catalogue and the connectors must agree: every Action and REAction of the catalogue has its code, and every poller, listener and handler has its catalogue entry; polled Actions have pollers and pushed ones listeners; every `x-options` has its options provider; a service has `auth` exactly when the catalogue says `oauth2`, with the same provider. `catalog-connectors.spec.ts` (in `server/apps/api/src/modules/catalog/`) fails when they don't.
 
 ## Lifecycle
 
@@ -73,6 +94,8 @@ sequenceDiagram
 - **A connector checks its inputs before calling anything.** Params come from users.
 - **Every request gets `context.signal`.** Without it, a request that outlives the timeout still goes through: the node says `failed` while the email was sent.
 - **A connector only calls its own service.** When a URL comes from the user, it is checked against the service's hosts. This blocks server-side request forgery (SSRF): a user cannot make the server call an internal address.
+- **An id that goes into a path is checked first.** A Discord id must be digits only: `../../users/@me` would change the request.
+- **An app-wide credential only acts where the owner may.** The Discord bot is shared by every user, so every Discord node first checks, with the owner's own token, that they manage the server it acts in.
 - **No line break in a value that goes into a header.** A templated value such as `{{ trigger.subject }}` comes from outside; a line break in an email header would start another header (`Bcc: …`). The connector refuses it.
 - **No token or secret in errors or outputs.** Errors and outputs are stored in `node_runs` and shown to the user.
 
@@ -81,7 +104,7 @@ sequenceDiagram
 | Service | Auth | Actions | REActions | File |
 |---|---|---|---|---|
 | Timer | None | `schedule`, `every_n_minutes` | | `timer/timer.connector.ts` |
-| Discord | None: the user gives a channel webhook URL | | `send_message`, `edit_message` | `discord/discord.connector.ts` |
+| Discord | OAuth 2.0 with Discord: `identify`, `guilds`, and the AREA bot added to a server | `new_message`, `message_edited`, `message_deleted`, `reaction_added`, `reaction_removed`, `member_joined`, `member_left`, `slash_command`, `button_clicked`, `voice_joined`, `voice_left` (pushed) | `send_message`, `send_dm`, `edit_message`, `delete_message`, `pin_message`, `add_reaction`, `kick_member`, `ban_member`, `timeout_member` | `discord/` |
 | Gmail | OAuth 2.0 with Google: `gmail.readonly`, `gmail.send` | | `send_email`, `reply_to_email` | `gmail/gmail.connector.ts` |
 
 ### Timer
@@ -98,15 +121,53 @@ Built in: no third party. The worker polls both Actions every 10 seconds (see [w
 
 ### Discord
 
-- **`send_message`**: posts `content` to the channel of `webhookUrl`.
-  - Params: `webhookUrl` (a `https://discord.com/api/webhooks/...` or `discordapp.com` URL, any other URL is refused), `content` (non-empty text).
-  - Outputs: `messageId`, the id of the posted message (the request uses `?wait=true` so Discord returns it).
-  - Fails when the URL is not a Discord webhook, the content is empty, or Discord answers with an error.
-- **`edit_message`**: replaces the text of a message the same webhook posted (`PATCH …/messages/{messageId}`).
-  - Params: `webhookUrl` (as above), `messageId` (digits only, usually `{{ node.messageId }}` of an earlier `send_message`), `content` (non-empty text).
-  - Outputs: `messageId`.
-  - Fails like `send_message`, and when `messageId` is not a Discord id.
-- The user creates the webhook in Discord: channel settings, Integrations, Webhooks. No account to connect, so no OAuth.
+Acts as the **AREA bot**, a single Discord application shared by every user (`DISCORD_BOT_TOKEN`). The user connects Discord with OAuth (`POST /services/discord/connection/authorize`): the consent page also asks for `bot` and `applications.commands` with the bot's permissions, so it adds the bot to a server the user picks ([oauth.md](oauth.md#setting-up-discord)). Connecting again adds it to another server. The connection's own token (`guilds` scope) is used only to know which servers the owner manages.
+
+The code is split by concern in `server/libs/connectors/src/discord/`:
+
+| File | What |
+|---|---|
+| `discord.connector.ts` | Assembles the connector: `createDiscordConnector({ botToken })` |
+| `discord.api.ts` | `discordFetch` (`https://discord.com/api/v10`, as the bot or the owner), and the checks of ids, text, reasons |
+| `discord.permissions.ts` | The owner's servers and permissions (`GET /users/@me/guilds` with their token), `assertOwnerCan` |
+| `discord.reactions.ts` | The REActions |
+| `discord.events.ts` | Gateway dispatches to `PushEvent`s |
+| `discord.actions.ts` | The listeners: the filters of each Action |
+| `voice-states.ts` | Who is in which voice channel, to tell joining from leaving |
+| `discord.options.ts` | The `guilds`, `channels` and `voice_channels` choices |
+| `discord.bot.ts` | The Gateway intents, the bot's permissions, answering interactions, declaring slash commands |
+
+**Who may act where.** The bot is in every user's servers, so each node checks first, with the owner's token, that the owner is the server's owner, an administrator, or has **Manage Server** in it. Kicking, banning and timing out also need **Kick Members**, **Ban Members** or **Timeout Members**. The channel-based REActions also read the channel with the bot and refuse one that is not in `guildId`. Pushed Actions get the same check from the worker before an event reaches a workflow (`push.canWatch`). A refusal is a `PermissionDeniedError`: `You must have the Manage Server permission in the Discord server …`.
+
+**Actions**, all pushed by the Gateway (see [worker.md](worker.md#pushed-actions-discord)). Every one takes `guildId` (the server, `x-options: guilds`); an empty filter matches anything:
+
+| Action | Params besides `guildId` | Outputs | Key |
+|---|---|---|---|
+| `new_message` | `channelId`, `keyword` (contained, case ignored), `authorId`, `ignoreBots` (default true: bots and webhooks left out) | `messageId`, `channelId`, `guildId`, `authorId`, `authorName`, `authorIsBot`, `content`, `createdAt`, `messageUrl` | `message:<id>` |
+| `message_edited` | Same | Same, with the new `content`, and `editedAt` | `edit:<id>:<editedAt>` |
+| `message_deleted` | `channelId` | `messageId`, `channelId`, `guildId`. The text is gone: Discord doesn't send it | `delete:<id>` |
+| `reaction_added`, `reaction_removed` | `channelId`, `emoji` (Unicode, or `name:id`) | `messageId`, `channelId`, `guildId`, `userId`, `emoji` | Gateway session and sequence |
+| `member_joined`, `member_left` | | `guildId`, `userId`, `username`, `isBot`, `at` | `join:<user>:<joinedAt>`; session and sequence |
+| `slash_command` | `command` (`^[-_a-z0-9]{1,32}$`), `description`, `replyText` | `interactionId`, `guildId`, `channelId`, `userId`, `username`, `command`, `text` | `interaction:<id>` |
+| `button_clicked` | `buttonId` | `interactionId`, `guildId`, `channelId`, `userId`, `username`, `messageId`, `buttonId` | `interaction:<id>` |
+| `voice_joined`, `voice_left` | `voiceChannelId` (`x-options: voice_channels`) | `guildId`, `userId`, `username`, `channelId` | Session and sequence |
+
+- The bot's own messages, reactions and voice moves start nothing, so a workflow that posts on `new_message` can't loop.
+- `message_edited` ignores the updates Discord sends without an edit (a link preview being added).
+- A member moving from one voice channel to another gives `voice_left` for the first and `voice_joined` for the second. Muting or deafening gives nothing.
+- `slash_command` adds the command to the server (one optional `text` option), as long as an enabled workflow uses it. The member gets `replyText` (or `Workflow started.`) as a message only they see.
+- `button_clicked` fires for the buttons `send_message` posts with `buttonLabel` and `buttonId`.
+
+**REActions**, all as the bot. Ids (`guildId`, `channelId`, `messageId`, `userId`) are digits only. Outputs in brackets:
+
+- **`send_message`** {`guildId`, `channelId`, `content`, `embedTitle`, `embedDescription`, `embedColor` (`#RRGGBB`), `embedUrl`, `replyToMessageId`, `buttonLabel` + `buttonId`}: posts text, an embed or both, optionally as a reply and with one button. Content or an embed title or description is required. `allowed_mentions` lets users and roles be pinged, never `@everyone` or `@here`, whatever a template puts in the text. [`messageId`, `channelId`]
+- **`send_dm`** {`guildId`, `userId`, `content`, embed}: a private message to a member of the server (`GET /guilds/{g}/members/{u}` first; a non-member is refused). [`messageId`, `channelId`]
+- **`edit_message`** {`guildId`, `channelId`, `messageId`, `content`}: replaces the text of a message the bot sent. [`messageId`]
+- **`delete_message`**, **`pin_message`** {`guildId`, `channelId`, `messageId`, `reason`}. [`messageId`]
+- **`add_reaction`** {`guildId`, `channelId`, `messageId`, `emoji`}: `👍`, `name:id` or `<:name:id>`, URL-encoded into the path. [`messageId`]
+- **`kick_member`** {`guildId`, `userId`, `reason`}, **`ban_member`** {…, `deleteMessageHours` 0–168}, **`timeout_member`** {…, `minutes` 1–40320}. [`userId`, and `until` for a timeout]
+- `reason` goes to the server's audit log (`X-Audit-Log-Reason`): one line, at most 512 characters.
+- Fails with `Discord answered <status>: <Discord's message>` (for example `403: Missing Permissions` when the bot's role is too low), and with `The Discord bot is not configured` without `DISCORD_BOT_TOKEN`.
 
 ### Gmail
 
@@ -125,12 +186,13 @@ Acts in the workflow owner's Gmail account through the [Gmail API](https://devel
 ## Adding a connector
 
 1. Write `<service>/<service>.connector.ts` in `server/libs/connectors/src/`, one folder per service: a `Connector` whose `serviceId` and REAction ids match the catalogue.
-2. Add it to the `CONNECTORS` list in `connector.registry.ts`.
+2. Add it to the list built in the `ConnectorRegistry` constructor (`connector.registry.ts`). A connector that needs an app secret is a factory (`createDiscordConnector({ botToken })`); the secret goes in `ConnectorSecrets` and `ConnectorsModule`.
 3. Describe the service in the catalogue (`server/apps/api/src/modules/catalog/catalog.data.ts`) if it is not there yet.
 4. For an OAuth service, set `auth` with its provider and scopes, and call `context.accessToken()` in the handlers. A new provider is added to `@app/oauth` (`OAuthProviders`).
-5. Write `<service>/<service>.connector.spec.ts` beside it. Replace `fetch` with a mock (`vi.stubGlobal('fetch', ...)`): tests never call the real service.
+5. For Actions the service pushes, add `listeners` and `push`, and something that receives the events and calls `EventDispatcher.dispatch(serviceId, event)` in the worker (the Discord Gateway connection, a webhook route).
+6. Write `<service>/<service>.connector.spec.ts` beside it (or one spec per file, as `discord/` does). Replace `fetch` with a mock (`vi.stubGlobal('fetch', ...)`): tests never call the real service.
 
 ## Not covered yet
 
-- **Actions detected by webhooks.** Only polling exists: `POST /webhooks/{serviceId}` ([api.md, section 10](api.md#10-infrastructure)) will extend the contract.
+- **Actions pushed to an HTTP route.** Discord pushes over a websocket the worker opens. A service that calls a URL instead (GitHub) needs `POST /webhooks/{serviceId}` ([api.md, section 10](api.md#10-infrastructure)), feeding the same `EventDispatcher`.
 - **Gmail's `new_email` Action.** Gmail only has REActions: a Gmail trigger needs a poller on the account's history.

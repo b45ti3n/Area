@@ -22,3 +22,13 @@ export const callbackQuerySchema = z.object({
   error: callbackValue,
 });
 export type CallbackQuery = z.infer<typeof callbackQuerySchema>;
+
+/**
+ * Query of `GET /services/{serviceId}/options/{optionsId}`: `q`, and the sibling params the
+ * catalogue names in `x-options-params`. A repeated parameter (an array) is dropped.
+ */
+export const optionsQuerySchema = z.record(
+  z.string(),
+  z.string().max(200).optional().catch(undefined),
+);
+export type OptionsQuery = z.infer<typeof optionsQuerySchema>;

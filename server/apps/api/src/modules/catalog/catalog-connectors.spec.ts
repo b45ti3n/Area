@@ -26,21 +26,74 @@ describe('catalogue and connectors', () => {
     expect(handled).toEqual(offered('reactions'));
   });
 
+  const actionsDetectedBy = (detection: 'polling' | 'webhook') =>
+    CATALOG.services
+      .flatMap((service) =>
+        service.actions
+          .filter((action) => action.detection === detection)
+          .map((action) => `${service.id}.${action.id}`),
+      )
+      .sort();
+
   it('detects every polled Action of the catalogue, and nothing else', () => {
     const polled = connectors
       .flatMap((c) =>
         Object.keys(c.actions ?? {}).map((id) => `${c.serviceId}.${id}`),
       )
       .sort();
-    const pollingActions = CATALOG.services
-      .flatMap((service) =>
-        service.actions
-          .filter((action) => action.detection === 'polling')
-          .map((action) => `${service.id}.${action.id}`),
+    expect(polled).toEqual(actionsDetectedBy('polling'));
+  });
+
+  it('listens to every pushed Action of the catalogue, and nothing else', () => {
+    const listened = connectors
+      .flatMap((c) =>
+        Object.keys(c.listeners ?? {}).map((id) => `${c.serviceId}.${id}`),
       )
       .sort();
-    expect(pollingActions).toEqual(offered('actions'));
-    expect(polled).toEqual(pollingActions);
+    expect(listened).toEqual(actionsDetectedBy('webhook'));
+    expect(
+      [...actionsDetectedBy('polling'), ...actionsDetectedBy('webhook')].sort(),
+    ).toEqual(offered('actions'));
+  });
+
+  it('routes the pushed events of a service by a param every pushed Action has', () => {
+    for (const connector of connectors) {
+      expect(connector.push !== undefined).toBe(
+        connector.listeners !== undefined,
+      );
+      if (!connector.push) continue;
+      const service = CATALOG.services.find(
+        (s) => s.id === connector.serviceId,
+      )!;
+      for (const action of service.actions) {
+        expect(action.params.required, `${service.id}.${action.id}`).toContain(
+          connector.push.scopeParam,
+        );
+      }
+    }
+  });
+
+  it('gives the choices of every x-options param, naming only sibling params', () => {
+    const wanted = new Set<string>();
+    for (const service of CATALOG.services) {
+      for (const entry of [...service.actions, ...service.reactions]) {
+        for (const property of Object.values(entry.params.properties)) {
+          const optionsId = (property as Record<string, unknown>)['x-options'];
+          if (typeof optionsId !== 'string') continue;
+          wanted.add(`${service.id}.${optionsId}`);
+          const siblings = (property as Record<string, unknown>)[
+            'x-options-params'
+          ];
+          for (const sibling of (siblings as string[] | undefined) ?? []) {
+            expect(Object.keys(entry.params.properties)).toContain(sibling);
+          }
+        }
+      }
+    }
+    const provided = connectors.flatMap((c) =>
+      Object.keys(c.options ?? {}).map((id) => `${c.serviceId}.${id}`),
+    );
+    expect(provided.sort()).toEqual([...wanted].sort());
   });
 
   it('has a connector for every service, and a service for every connector', () => {
@@ -84,7 +137,8 @@ describe('catalogue and connectors', () => {
           service: 'discord',
           reaction: 'send_message',
           params: {
-            webhookUrl: 'https://discord.com/api/webhooks/1/abc',
+            guildId: '1180000000000000000',
+            channelId: '1180000000000000001',
             content:
               'Good morning, it is {{ trigger.weekday }} {{ trigger.date }}',
           },
@@ -102,7 +156,8 @@ describe('catalogue and connectors', () => {
           service: 'discord',
           reaction: 'edit_message',
           params: {
-            webhookUrl: 'https://discord.com/api/webhooks/1/abc',
+            guildId: '1180000000000000000',
+            channelId: '{{ sent.channelId }}',
             messageId: '{{ sent.messageId }}',
             content: 'Weekend soon!',
           },
@@ -120,8 +175,79 @@ describe('catalogue and connectors', () => {
       timezone: 'Europe/Paris',
     };
 
-    it('is valid with a schedule trigger and both Discord reactions', () => {
+    it('is valid with a schedule trigger and Discord reactions', () => {
       expect(validate(definition(weekdays8am))).toMatchObject({ valid: true });
+    });
+
+    it('is valid with a Discord trigger whose outputs feed Discord reactions', () => {
+      const guildId = '1180000000000000000';
+      const check = validate({
+        nodes: [
+          {
+            id: 'trigger',
+            type: 'trigger',
+            service: 'discord',
+            action: 'new_message',
+            params: { guildId, keyword: 'deploy', channelId: '' },
+          },
+          {
+            id: 'react',
+            type: 'reaction',
+            service: 'discord',
+            reaction: 'add_reaction',
+            params: {
+              guildId: '{{ trigger.guildId }}',
+              channelId: '{{ trigger.channelId }}',
+              messageId: '{{ trigger.messageId }}',
+              emoji: '🚀',
+            },
+          },
+          {
+            id: 'timeout',
+            type: 'reaction',
+            service: 'discord',
+            reaction: 'timeout_member',
+            params: {
+              guildId,
+              userId: '{{ trigger.authorId }}',
+              minutes: 10,
+              reason: 'Said {{ trigger.content }}',
+            },
+          },
+        ],
+        edges: [
+          { from: 'trigger', to: 'react' },
+          { from: 'react', to: 'timeout' },
+        ],
+      });
+      expect(check).toMatchObject({ valid: true });
+    });
+
+    it('refuses a slash command name Discord would refuse', () => {
+      const check = validate({
+        nodes: [
+          {
+            id: 'trigger',
+            type: 'trigger',
+            service: 'discord',
+            action: 'slash_command',
+            params: { guildId: '1180000000000000000', command: 'Deploy Now' },
+          },
+          {
+            id: 'dm',
+            type: 'reaction',
+            service: 'discord',
+            reaction: 'send_dm',
+            params: {
+              guildId: '{{ trigger.guildId }}',
+              userId: '{{ trigger.userId }}',
+              content: 'Started',
+            },
+          },
+        ],
+        edges: [{ from: 'trigger', to: 'dm' }],
+      });
+      expect(check.valid).toBe(false);
     });
 
     it('refuses a time zone, a time or days that the schedule does not know', () => {
