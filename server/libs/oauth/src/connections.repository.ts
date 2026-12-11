@@ -10,6 +10,12 @@ import { and, eq, sql } from 'drizzle-orm';
 
 export type Connection = typeof connections.$inferSelect;
 
+/** A service the user subscribed to, with its connection if it has one. */
+export interface UserService {
+  serviceId: string;
+  connection: Pick<Connection, 'status' | 'accountLabel' | 'createdAt'> | null;
+}
+
 export interface SaveConnectionInput {
   userId: string;
   serviceId: string;
@@ -76,6 +82,47 @@ export class ConnectionsRepository {
           eq(connections.serviceId, serviceId),
         ),
       );
+    return connection;
+  }
+
+  /** The user's subscriptions, each with its connection. */
+  async listForUser(userId: string): Promise<UserService[]> {
+    const rows = await this.db
+      .select({
+        serviceId: subscriptions.serviceId,
+        status: connections.status,
+        accountLabel: connections.accountLabel,
+        createdAt: connections.createdAt,
+      })
+      .from(subscriptions)
+      .leftJoin(connections, eq(connections.id, subscriptions.connectionId))
+      .where(eq(subscriptions.userId, userId));
+    return rows.map(({ serviceId, status, accountLabel, createdAt }) => ({
+      serviceId,
+      connection:
+        status === null || createdAt === null
+          ? null
+          : { status, accountLabel, createdAt },
+    }));
+  }
+
+  /**
+   * Deletes the user's connection to the service and returns it, or `undefined` when there
+   * was none. The subscription stays, with no connection.
+   */
+  async delete(
+    userId: string,
+    serviceId: string,
+  ): Promise<Connection | undefined> {
+    const [connection] = await this.db
+      .delete(connections)
+      .where(
+        and(
+          eq(connections.userId, userId),
+          eq(connections.serviceId, serviceId),
+        ),
+      )
+      .returning();
     return connection;
   }
 

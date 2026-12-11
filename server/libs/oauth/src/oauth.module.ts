@@ -1,0 +1,22 @@
+import { ConnectorsModule } from '@app/connectors';
+import { Module } from '@nestjs/common';
+import { ConnectionTokens } from './connection-tokens.js';
+import { ConnectionsRepository } from './connections.repository.js';
+import { GoogleOAuthClient } from './google/google-oauth.client.js';
+import { OAuthProviders } from './oauth-providers.js';
+
+/**
+ * Connections to services with OAuth 2.0: the providers, and the stored tokens. Needs the
+ * database module and a global `ConfigService` with `OAuthEnv`.
+ */
+@Module({
+  imports: [ConnectorsModule],
+  providers: [
+    ConnectionsRepository,
+    ConnectionTokens,
+    GoogleOAuthClient,
+    OAuthProviders,
+  ],
+  exports: [ConnectionsRepository, ConnectionTokens, OAuthProviders],
+})
+export class OAuthModule {}

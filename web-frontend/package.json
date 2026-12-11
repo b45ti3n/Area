@@ -17,10 +17,11 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
-    "api:generate": "openapi-typescript \"${OPENAPI_URL:-http://localhost:3000/api/docs-json}\" --output src/api/schema.d.ts && prettier --write src/api/schema.d.ts"
+    "api:generate": "openapi-typescript \"${OPENAPI_URL:-http://localhost:8080/api/docs-json}\" --output src/api/schema.d.ts && prettier --write src/api/schema.d.ts"
   },
   "dependencies": {
     "@tanstack/react-router": "^1.171.0",
+    "@xyflow/react": "^12.12.1",
     "i18next": "^27.2.11",
     "i18next-browser-languagedetector": "^8.3.1",
     "openapi-fetch": "^0.17.0",

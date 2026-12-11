@@ -10,7 +10,7 @@ import {
 } from '@app/database';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { isDeepStrictEqual } from 'node:util';
-import type { WorkflowDefinition } from './workflow-definition.js';
+import type { WorkflowDefinition } from '@app/engine';
 
 export interface StoredWorkflow {
   id: string;
@@ -184,18 +184,27 @@ export class WorkflowsRepository {
     });
   }
 
-  /** Renames, enables or disables. `version` is left alone: the builder's work is intact. */
-  async update(
+  /**
+   * Renames, enables or disables. `version` is left alone: the builder's work is intact.
+   * Disabling drops the hook's cursor, so a workflow enabled again starts afresh instead
+   * of firing for what happened while it was off.
+   */
+  update(
     userId: string,
     id: string,
     changes: { name?: string; enabled?: boolean },
   ): Promise<StoredWorkflow | undefined> {
-    const [row] = await this.db
-      .update(workflows)
-      .set({ ...changes, updatedAt: sql`now()` })
-      .where(and(eq(workflows.id, id), eq(workflows.userId, userId)))
-      .returning(columns);
-    return row && asStored(row);
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(workflows)
+        .set({ ...changes, updatedAt: sql`now()` })
+        .where(and(eq(workflows.id, id), eq(workflows.userId, userId)))
+        .returning(columns);
+      if (row && changes.enabled === false) {
+        await tx.delete(hookState).where(eq(hookState.workflowId, id));
+      }
+      return row && asStored(row);
+    });
   }
 
   /** The trigger, hook state, events and runs go with it (`ON DELETE CASCADE`). */

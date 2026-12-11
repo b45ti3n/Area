@@ -1,12 +1,13 @@
-import { GoogleOAuthClient, GoogleOAuthError } from './google-oauth.client.js';
-import { testConfig } from '../testing-config.js';
+import { OAuthProviderError } from '../oauth-provider.js';
+import { testOAuthConfig } from '../testing-config.js';
+import { GoogleOAuthClient } from './google-oauth.client.js';
 
 function answer(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status });
 }
 
 describe('GoogleOAuthClient', () => {
-  const google = new GoogleOAuthClient(testConfig());
+  const google = new GoogleOAuthClient(testOAuthConfig());
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
@@ -60,7 +61,7 @@ describe('GoogleOAuthClient', () => {
     fetchMock.mockResolvedValue(answer(400, { error: 'invalid_grant' }));
 
     const refused = google.refresh('revoked');
-    await expect(refused).rejects.toBeInstanceOf(GoogleOAuthError);
+    await expect(refused).rejects.toBeInstanceOf(OAuthProviderError);
     await expect(refused).rejects.toMatchObject({ code: 'invalid_grant' });
   });
 
@@ -72,5 +73,60 @@ describe('GoogleOAuthClient', () => {
     await expect(google.refresh('r')).rejects.toMatchObject({
       code: 'http_503',
     });
+  });
+
+  it('builds the consent URL with offline access and a consent screen', () => {
+    const url = new URL(
+      google.authorizationUrl({
+        redirectUri: 'http://cb',
+        scopes: ['openid', 'gmail'],
+        state: 'the-state',
+        codeChallenge: 'the-challenge',
+      }),
+    );
+
+    expect(url.origin + url.pathname).toBe(
+      'https://accounts.google.com/o/oauth2/v2/auth',
+    );
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      client_id: 'client-id',
+      redirect_uri: 'http://cb',
+      response_type: 'code',
+      scope: 'openid gmail',
+      state: 'the-state',
+      code_challenge: 'the-challenge',
+      code_challenge_method: 'S256',
+      access_type: 'offline',
+      prompt: 'consent',
+    });
+  });
+
+  it('revokes a token', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+
+    await google.revoke('the-token');
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://oauth2.googleapis.com/revoke');
+    expect(init.method).toBe('POST');
+    expect((init.body as URLSearchParams).get('token')).toBe('the-token');
+  });
+
+  it("throws Google's error code when it refuses to revoke", async () => {
+    fetchMock.mockResolvedValue(answer(400, { error: 'invalid_token' }));
+
+    await expect(google.revoke('gone')).rejects.toMatchObject({
+      code: 'invalid_token',
+    });
+  });
+
+  it('reads the email of the account', async () => {
+    fetchMock.mockResolvedValue(answer(200, { email: 'me@example.com' }));
+
+    await expect(google.fetchAccountLabel('access')).resolves.toBe(
+      'me@example.com',
+    );
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.headers).toEqual({ Authorization: 'Bearer access' });
   });
 });

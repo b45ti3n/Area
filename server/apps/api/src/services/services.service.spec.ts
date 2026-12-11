@@ -1,11 +1,19 @@
-import { hashToken } from '../common/cipher/tokens.js';
-import { decrypt } from '../common/token-cipher.js';
-import type { Env } from '../config/env.validation.js';
-import type { ConnectionsRepository } from './connections.repository.js';
+import { ConnectorRegistry } from '@app/connectors';
 import {
-  type GoogleOAuthClient,
-  GoogleOAuthError,
-} from './google/google-oauth.client.js';
+  type Connection,
+  type ConnectionsRepository,
+  decrypt,
+  encrypt,
+  GoogleOAuthClient,
+  type OAuthEnv,
+  OAuthProviderError,
+  type OAuthProviders,
+} from '@app/oauth';
+import { Logger } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
+import { hashToken } from '../common/cipher/tokens.js';
+import type { Env } from '../config/env.validation.js';
+import { CatalogService } from '../modules/catalog/catalog.service.js';
 import type {
   OAuthFlow,
   OAuthFlowsRepository,
@@ -23,16 +31,28 @@ const GMAIL_SCOPES = [
 describe('ServicesService', () => {
   const config = testConfig();
   const key = config.get('TOKEN_ENCRYPTION_KEY' as keyof Env) as Buffer;
+  /** The real consent URL of Google: only the calls to Google are replaced. */
+  const realGoogle = new GoogleOAuthClient(
+    config as unknown as ConfigService<OAuthEnv, true>,
+  );
 
   let stored: OAuthFlow[];
   let flows: {
     create: ReturnType<typeof vi.fn>;
     consume: ReturnType<typeof vi.fn>;
   };
-  let connections: { save: ReturnType<typeof vi.fn> };
+  let connections: {
+    save: ReturnType<typeof vi.fn>;
+    listForUser: ReturnType<typeof vi.fn>;
+    delete: ReturnType<typeof vi.fn>;
+  };
   let google: {
+    id: string;
+    identityScopes: readonly string[];
+    authorizationUrl: GoogleOAuthClient['authorizationUrl'];
     exchangeCode: ReturnType<typeof vi.fn>;
-    fetchEmail: ReturnType<typeof vi.fn>;
+    fetchAccountLabel: ReturnType<typeof vi.fn>;
+    revoke: ReturnType<typeof vi.fn>;
   };
   let services: ServicesService;
 
@@ -47,20 +67,36 @@ describe('ServicesService', () => {
         return index === -1 ? undefined : stored.splice(index, 1)[0];
       }),
     };
-    connections = { save: vi.fn(async () => undefined) };
+    connections = {
+      save: vi.fn(async () => undefined),
+      listForUser: vi.fn(async () => []),
+      delete: vi.fn(async () => undefined),
+    };
     google = {
+      id: 'google',
+      identityScopes: realGoogle.identityScopes,
+      authorizationUrl: (request) => realGoogle.authorizationUrl(request),
       exchangeCode: vi.fn(async () => ({
         accessToken: 'access',
         refreshToken: 'refresh',
         expiresAt: new Date(Date.now() + 3600 * 1000),
         scopes: GMAIL_SCOPES,
       })),
-      fetchEmail: vi.fn(async () => 'me@example.com'),
+      fetchAccountLabel: vi.fn(async () => 'me@example.com'),
+      revoke: vi.fn(async () => undefined),
+    };
+    const providers = {
+      get: (id: string) => {
+        if (id !== 'google') throw new Error(`No OAuth provider ${id}`);
+        return google;
+      },
     };
     services = new ServicesService(
       flows as unknown as OAuthFlowsRepository,
       connections as unknown as ConnectionsRepository,
-      google as unknown as GoogleOAuthClient,
+      providers as unknown as OAuthProviders,
+      new CatalogService(),
+      new ConnectorRegistry(),
       config,
     );
   });
@@ -80,11 +116,16 @@ describe('ServicesService', () => {
       );
       expect(url.searchParams.get('access_type')).toBe('offline');
       expect(url.searchParams.get('code_challenge_method')).toBe('S256');
+      expect(url.searchParams.get('scope')?.split(' ')).toEqual(GMAIL_SCOPES);
+      expect(url.searchParams.get('redirect_uri')).toBe(
+        'http://api.test/api/v1/services/gmail/connection/callback',
+      );
       const state = url.searchParams.get('state') ?? '';
       expect(stored).toHaveLength(1);
       expect(stored[0]).toMatchObject({
         stateHash: hashToken(state),
         purpose: 'connect',
+        provider: 'google',
         userId: 'user-1',
         client: 'web',
       });
@@ -94,6 +135,13 @@ describe('ServicesService', () => {
       await expect(
         services.authorize('spotify', 'user-1', 'web'),
       ).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('refuses a service that needs no connection', async () => {
+      await expect(
+        services.authorize('timer', 'user-1', 'web'),
+      ).rejects.toMatchObject({ status: 409, code: 'no_auth_needed' });
+      expect(stored).toEqual([]);
     });
   });
 
@@ -194,7 +242,7 @@ describe('ServicesService', () => {
 
     it('answers provider_error when Google refuses the code', async () => {
       google.exchangeCode.mockRejectedValueOnce(
-        new GoogleOAuthError('invalid_grant'),
+        new OAuthProviderError('invalid_grant'),
       );
       const state = await start();
 
@@ -202,6 +250,123 @@ describe('ServicesService', () => {
         services.callback('gmail', { code: 'c', state }),
       ).resolves.toContain('error=provider_error');
       expect(connections.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('callback for another service', () => {
+    it('answers flow_expired for a service that needs no connection, or is unknown', async () => {
+      for (const serviceId of ['timer', 'spotify']) {
+        const state = await start();
+        await expect(
+          services.callback(serviceId, { code: 'c', state }),
+        ).resolves.toBe(
+          `http://web.test/services?service=${serviceId}&error=flow_expired`,
+        );
+      }
+      expect(google.exchangeCode).not.toHaveBeenCalled();
+    });
+
+    it('answers flow_expired for a flow started at another provider', async () => {
+      const state = await start();
+      stored[0].provider = 'github';
+
+      await expect(
+        services.callback('gmail', { code: 'c', state }),
+      ).resolves.toContain('error=flow_expired');
+      expect(google.exchangeCode).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('list', () => {
+    it('gives every service of the catalogue, with what the user subscribed and connected', async () => {
+      const connectedAt = new Date('2026-12-07T13:30:00Z');
+      connections.listForUser.mockResolvedValue([
+        {
+          serviceId: 'gmail',
+          connection: {
+            status: 'needs_reauth',
+            accountLabel: 'me@example.com',
+            createdAt: connectedAt,
+          },
+        },
+        { serviceId: 'discord', connection: null },
+      ]);
+
+      await expect(services.list('user-1')).resolves.toEqual([
+        { id: 'timer', subscribed: false, connection: null },
+        { id: 'discord', subscribed: true, connection: null },
+        {
+          id: 'gmail',
+          subscribed: true,
+          connection: {
+            status: 'needs_reauth',
+            accountLabel: 'me@example.com',
+            connectedAt,
+          },
+        },
+      ]);
+      expect(connections.listForUser).toHaveBeenCalledWith('user-1');
+    });
+  });
+
+  describe('disconnect', () => {
+    function connection(overrides: Partial<Connection> = {}): Connection {
+      return {
+        id: 'connection-1',
+        userId: 'user-1',
+        serviceId: 'gmail',
+        accountLabel: 'me@example.com',
+        accessTokenEnc: encrypt('the-access', key),
+        refreshTokenEnc: encrypt('the-refresh', key),
+        keyId: 'k1',
+        accessExpiresAt: new Date(),
+        status: 'active',
+        createdAt: new Date(),
+        ...overrides,
+      };
+    }
+
+    it('deletes the connection and revokes its refresh token at Google', async () => {
+      connections.delete.mockResolvedValue(connection());
+
+      await services.disconnect('user-1', 'gmail');
+
+      expect(connections.delete).toHaveBeenCalledWith('user-1', 'gmail');
+      expect(google.revoke).toHaveBeenCalledWith('the-refresh');
+    });
+
+    it('revokes the access token when there is no refresh token', async () => {
+      connections.delete.mockResolvedValue(
+        connection({ refreshTokenEnc: null }),
+      );
+      await services.disconnect('user-1', 'gmail');
+      expect(google.revoke).toHaveBeenCalledWith('the-access');
+    });
+
+    it('still disconnects when Google fails to revoke', async () => {
+      connections.delete.mockResolvedValue(connection());
+      google.revoke.mockRejectedValue(new OAuthProviderError('http_503'));
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+
+      await expect(
+        services.disconnect('user-1', 'gmail'),
+      ).resolves.toBeUndefined();
+      expect(connections.delete).toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('Could not revoke the gmail connection'),
+      );
+      warn.mockRestore();
+    });
+
+    it('answers 404 when the service is not connected, unknown, or needs no connection', async () => {
+      for (const serviceId of ['gmail', 'spotify', 'timer']) {
+        await expect(
+          services.disconnect('user-1', serviceId),
+        ).rejects.toMatchObject({ status: 404 });
+      }
+      expect(google.revoke).not.toHaveBeenCalled();
     });
   });
 });

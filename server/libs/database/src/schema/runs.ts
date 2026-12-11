@@ -69,7 +69,8 @@ export const nodeRuns = pgTable(
     input: jsonb('input'),
     output: jsonb('output'),
     error: text('error'),
-    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    /** Null for a skipped node, which never started. */
+    startedAt: timestamp('started_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },
   (t) => [
