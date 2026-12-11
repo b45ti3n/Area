@@ -2,7 +2,7 @@
 
 The worker (`server/apps/worker/`) runs workflows in the background, whether or not a client is open. The API never calls a third party inside a request: it only stores workflows, and the worker does the rest.
 
-It does four things, each on its own clock (`worker.scheduler.ts`, with `@nestjs/schedule`):
+Where the worker fits among the other components is in [architecture.md](architecture.md). It does four things, each on its own clock (`worker.scheduler.ts`, with `@nestjs/schedule`):
 
 | Every | What | Code |
 |---|---|---|
