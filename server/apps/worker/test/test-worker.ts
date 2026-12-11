@@ -5,6 +5,7 @@ import { encrypt, OAuthModule, TOKEN_KEY_ID } from '@app/oauth';
 import { ConfigModule } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import pg from 'pg';
+import { ExpiredRows } from '../src/cleanup/expired-rows.js';
 import { validateEnv } from '../src/config/env.js';
 import { RUN_EXECUTOR_OPTIONS, RunExecutor } from '../src/runs/run-executor.js';
 import { RunQueue } from '../src/runs/run-queue.js';
@@ -15,6 +16,7 @@ export interface TestWorker {
   queue: RunQueue;
   executor: RunExecutor;
   poller: TriggerPoller;
+  expiredRows: ExpiredRows;
   /** Direct access to the test database. */
   db: pg.Pool;
   /** Empties the database. */
@@ -71,6 +73,7 @@ export async function createTestWorker(
       RunQueue,
       RunExecutor,
       TriggerPoller,
+      ExpiredRows,
       {
         provide: RUN_EXECUTOR_OPTIONS,
         useValue: { ...options, concurrency: options.concurrency ?? 4 },
@@ -89,6 +92,7 @@ export async function createTestWorker(
     queue: module.get(RunQueue),
     executor: module.get(RunExecutor),
     poller: module.get(TriggerPoller),
+    expiredRows: module.get(ExpiredRows),
     db,
     async reset() {
       await db.query('TRUNCATE users CASCADE');

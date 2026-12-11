@@ -75,6 +75,49 @@ describe('GoogleOAuthClient', () => {
     });
   });
 
+  describe('when Google cannot be reached', () => {
+    const calls = {
+      refresh: () => google.refresh('r'),
+      exchangeCode: () => google.exchangeCode('c', 'v', 'http://cb'),
+      fetchAccountLabel: () => google.fetchAccountLabel('access'),
+      revoke: () => google.revoke('t'),
+    };
+
+    it.each(Object.entries(calls))(
+      '%s throws network_error, like any other failure of Google',
+      async (_name, call) => {
+        fetchMock.mockRejectedValue(new TypeError('fetch failed'));
+
+        const failed = call();
+        await expect(failed).rejects.toBeInstanceOf(OAuthProviderError);
+        await expect(failed).rejects.toMatchObject({ code: 'network_error' });
+      },
+    );
+
+    it.each(Object.entries(calls))(
+      '%s throws timeout when Google does not answer in time',
+      async (_name, call) => {
+        fetchMock.mockRejectedValue(
+          new DOMException(
+            'The operation was aborted due to timeout',
+            'TimeoutError',
+          ),
+        );
+
+        await expect(call()).rejects.toMatchObject({ code: 'timeout' });
+      },
+    );
+
+    it('gives every request a time limit', async () => {
+      fetchMock.mockResolvedValue(answer(200, { email: 'me@example.com' }));
+
+      await google.fetchAccountLabel('access');
+
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+    });
+  });
+
   it('builds the consent URL with offline access and a consent screen', () => {
     const url = new URL(
       google.authorizationUrl({

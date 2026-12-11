@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
+import { ExpiredRows } from './cleanup/expired-rows.js';
 import { RunExecutor } from './runs/run-executor.js';
 import { RunQueue } from './runs/run-queue.js';
 import { TriggerPoller } from './triggers/trigger-poller.js';
@@ -7,11 +8,12 @@ import { TriggerPoller } from './triggers/trigger-poller.js';
 export const CLAIM_INTERVAL_MS = 1_000;
 export const POLL_INTERVAL_MS = 10_000;
 export const SWEEP_INTERVAL_MS = 60_000;
+export const CLEANUP_INTERVAL_MS = 60 * 60_000;
 
 /**
  * The worker's clock: claims pending runs every second, polls the triggers every 10
- * seconds, fails stale runs every minute. A round that is still going when the next one is
- * due makes that one skip.
+ * seconds, fails stale runs every minute, deletes expired rows every hour. A round that is
+ * still going when the next one is due makes that one skip.
  */
 @Injectable()
 export class WorkerScheduler {
@@ -22,6 +24,7 @@ export class WorkerScheduler {
     private readonly executor: RunExecutor,
     private readonly poller: TriggerPoller,
     private readonly queue: RunQueue,
+    private readonly expiredRows: ExpiredRows,
   ) {}
 
   @Interval(CLAIM_INTERVAL_MS)
@@ -39,6 +42,19 @@ export class WorkerScheduler {
     return this.once('sweep', async () => {
       const swept = await this.queue.sweepStale();
       if (swept > 0) this.logger.warn(`Failed ${swept} stale run(s)`);
+    });
+  }
+
+  @Interval(CLEANUP_INTERVAL_MS)
+  deleteExpiredRows(): Promise<void> {
+    return this.once('cleanup', async () => {
+      const deleted = await this.expiredRows.delete();
+      const counts = Object.entries(deleted).filter(([, count]) => count > 0);
+      if (counts.length > 0) {
+        this.logger.log(
+          `Deleted ${counts.map(([table, count]) => `${count} ${table}`).join(', ')}`,
+        );
+      }
     });
   }
 

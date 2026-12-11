@@ -28,7 +28,7 @@ sequenceDiagram
 
     User->>Client: Connect Gmail
     Client->>API: POST /services/gmail/connection/authorize {client} (Bearer)
-    API->>DB: oauth_flows: hash(state), user, client, encrypted code_verifier, expires in 10 min
+    API->>DB: oauth_flows: hash(state), service, user, client, encrypted code_verifier, expires in 10 min
     API-->>Client: {authorizationUrl}
     Client->>Google: open authorizationUrl
     User->>Google: sign in and accept
@@ -36,7 +36,7 @@ sequenceDiagram
     API->>DB: find and delete the flow by hash(state)
     API->>Google: exchange code + code_verifier for tokens
     API->>Google: read the account email
-    API->>DB: connections: encrypted tokens, key_id, expiry, status active; subscriptions
+    API->>DB: connections: encrypted tokens, key_id, expiry, status active, connected_at now; subscriptions
     API-->>Client: 302 to <web>/services?service=gmail&status=connected (or area://…)
 ```
 
@@ -44,7 +44,7 @@ sequenceDiagram
 2. **Consent** at Google. The URL asks for `access_type=offline` (to get a refresh token) and `prompt=consent` (so a new one comes on every consent).
 3. **Callback** (`GET`, public: the browser comes from Google without a Bearer token). The `state` finds the flow, and so the user.
    - The flow is deleted in the same query that reads it, so a `state` works once.
-   - The flow must have been started for this service's provider.
+   - The flow must have been started for this service (`oauth_flows.service_id`), at its provider. Another service of the same provider gets `flow_expired`: its consent doesn't cover this one.
    - The granted scopes must include the connector's scopes (`gmail.readonly` and `gmail.send` for Gmail): the user can untick them.
    - The redirect only goes to the services page of the client that started (`WEB_URL` or `area://`), never to a URL taken from the request.
 
@@ -53,7 +53,8 @@ sequenceDiagram
 | `flow_expired` | Unknown or already used `state`, or more than 10 minutes since authorize |
 | `access_denied` | The user refused at Google |
 | `missing_scopes` | A required permission was unticked |
-| `provider_error` | Google refused the code or failed |
+| `provider_error` | Google refused the code, failed, could not be reached, or didn't answer within 10 seconds |
+| `internal_error` | Anything else (the database, a bug): the error is logged, the user still lands back on the client |
 
 ## Security
 
@@ -87,7 +88,9 @@ A Google access token lasts one hour. `ConnectionTokens.getAccessToken(userId, s
 | Token expired, or expiring within a minute | Refreshed with the refresh token; the new token is encrypted and stored with its expiry |
 | Google answers `invalid_grant` (access revoked by the user, refresh token expired) | Connection set to `needs_reauth`, `ConnectionRequiredError` |
 | Expired, and no refresh token stored | Connection set to `needs_reauth`, `ConnectionRequiredError` |
-| Any other Google failure | `ProviderUnavailableError` (`502 provider_error` in a route); the connection stays `active`, so a Google outage does not disconnect users |
+| Any other Google failure, including Google unreachable or not answering within 10 seconds | `ProviderUnavailableError` (`502 provider_error` in a route); the connection stays `active`, so a Google outage does not disconnect users |
+
+Storing a refreshed token and setting `needs_reauth` only happen if the connection still holds the access token that was read. If the user connected again while Google was answering, the new consent stays as it is. The refreshed token is still used for that one call, but it isn't stored, and the old refresh token's `invalid_grant` doesn't disconnect the new consent. The stored `access_token_enc` serves as the version: AES-GCM with a random IV never gives the same value twice, so every consent and every refresh changes it.
 
 ## Disconnecting
 

@@ -126,6 +126,7 @@ describe('ServicesService', () => {
         stateHash: hashToken(state),
         purpose: 'connect',
         provider: 'google',
+        serviceId: 'gmail',
         userId: 'user-1',
         client: 'web',
       });
@@ -251,6 +252,44 @@ describe('ServicesService', () => {
       ).resolves.toContain('error=provider_error');
       expect(connections.save).not.toHaveBeenCalled();
     });
+
+    describe('on an unexpected error', () => {
+      let logged: ReturnType<typeof vi.spyOn>;
+
+      beforeEach(() => {
+        logged = vi
+          .spyOn(Logger.prototype, 'error')
+          .mockImplementation(() => undefined);
+      });
+
+      afterEach(() => {
+        logged.mockRestore();
+      });
+
+      it('still redirects to the client, with internal_error, and logs it', async () => {
+        connections.save.mockRejectedValueOnce(new Error('database down'));
+        const state = await start('mobile');
+
+        const redirect = await services.callback('gmail', { code: 'c', state });
+
+        expect(redirect).toBe(
+          'area://services?service=gmail&error=internal_error',
+        );
+        expect(logged).toHaveBeenCalledWith(
+          expect.stringContaining('database down'),
+        );
+      });
+
+      it('redirects to the web client when the flow could not be read', async () => {
+        flows.consume.mockRejectedValueOnce(new Error('database down'));
+
+        await expect(
+          services.callback('gmail', { code: 'c', state: 'any' }),
+        ).resolves.toBe(
+          'http://web.test/services?service=gmail&error=internal_error',
+        );
+      });
+    });
   });
 
   describe('callback for another service', () => {
@@ -264,6 +303,20 @@ describe('ServicesService', () => {
         );
       }
       expect(google.exchangeCode).not.toHaveBeenCalled();
+    });
+
+    it('answers flow_expired for a flow of another service at the same provider', async () => {
+      // A second Google service (Drive…): its consent must not connect Gmail.
+      const state = await start();
+      stored[0].serviceId = 'google_drive';
+
+      await expect(
+        services.callback('gmail', { code: 'c', state }),
+      ).resolves.toBe(
+        'http://web.test/services?service=gmail&error=flow_expired',
+      );
+      expect(google.exchangeCode).not.toHaveBeenCalled();
+      expect(connections.save).not.toHaveBeenCalled();
     });
 
     it('answers flow_expired for a flow started at another provider', async () => {
@@ -286,7 +339,7 @@ describe('ServicesService', () => {
           connection: {
             status: 'needs_reauth',
             accountLabel: 'me@example.com',
-            createdAt: connectedAt,
+            connectedAt,
           },
         },
         { serviceId: 'discord', connection: null },
@@ -322,6 +375,7 @@ describe('ServicesService', () => {
         accessExpiresAt: new Date(),
         status: 'active',
         createdAt: new Date(),
+        connectedAt: new Date(),
         ...overrides,
       };
     }

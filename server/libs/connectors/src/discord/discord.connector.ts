@@ -37,11 +37,13 @@ async function sendContent(
   url: URL,
   method: 'POST' | 'PATCH',
   content: string,
+  signal: AbortSignal,
 ): Promise<{ messageId: string }> {
   const response = await fetch(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ content }),
+    signal,
   });
   if (!response.ok) {
     throw new Error(`Discord answered ${response.status}`);
@@ -53,20 +55,20 @@ async function sendContent(
 export const discordConnector: Connector = {
   serviceId: 'discord',
   reactions: {
-    send_message: async (params) => {
+    send_message: async (params, context) => {
       const url = toWebhookUrl(params.webhookUrl);
       const content = toContent(params.content);
       // Without wait=true, Discord answers 204 with no message, so no id.
       url.searchParams.set('wait', 'true');
-      return sendContent(url, 'POST', content);
+      return sendContent(url, 'POST', content, context.signal);
     },
     /** Replaces the text of a message the same webhook sent. */
-    edit_message: async (params) => {
+    edit_message: async (params, context) => {
       const url = toWebhookUrl(params.webhookUrl);
       const messageId = toMessageId(params.messageId);
       const content = toContent(params.content);
       url.pathname = `${url.pathname.replace(/\/+$/, '')}/messages/${messageId}`;
-      return sendContent(url, 'PATCH', content);
+      return sendContent(url, 'PATCH', content, context.signal);
     },
   },
 };

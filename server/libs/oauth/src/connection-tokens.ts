@@ -47,7 +47,7 @@ export class ConnectionTokens {
 
     // 2. Expired and nothing to refresh it with: the user must connect again.
     if (!connection.refreshTokenEnc) {
-      await this.connections.markNeedsReauth(connection.id);
+      await this.connections.markNeedsReauth(connection);
       throw new ConnectionRequiredError(serviceId);
     }
 
@@ -57,7 +57,7 @@ export class ConnectionTokens {
       const tokens = await provider.refresh(
         decrypt(connection.refreshTokenEnc, this.encryptionKey),
       );
-      await this.connections.updateTokens(connection.id, {
+      await this.connections.updateTokens(connection, {
         accessTokenEnc: encrypt(tokens.accessToken, this.encryptionKey),
         refreshTokenEnc: tokens.refreshToken
           ? encrypt(tokens.refreshToken, this.encryptionKey)
@@ -69,8 +69,9 @@ export class ConnectionTokens {
     } catch (error) {
       if (!(error instanceof OAuthProviderError)) throw error;
       // 4. Access revoked or refresh token expired: ask the user to connect again.
+      // Only if nothing changed meanwhile: the user may have just connected again.
       if (error.code === 'invalid_grant') {
-        await this.connections.markNeedsReauth(connection.id);
+        await this.connections.markNeedsReauth(connection);
         throw new ConnectionRequiredError(serviceId);
       }
       // 5. The provider failed for another reason (down, overloaded): try again later.

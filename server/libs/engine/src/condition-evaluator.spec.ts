@@ -47,6 +47,34 @@ describe('evaluateCondition', () => {
         true,
       );
     });
+
+    it('ignores the order of keys, as jsonb does, but not the order of items', () => {
+      const values = {
+        a: { from: 'ada', to: { name: 'bob', id: 1 } },
+        b: { to: { id: 1, name: 'bob' }, from: 'ada' },
+        other: { from: 'ada', to: { name: 'bob', id: 2 } },
+        list: ['a', 'b'],
+        reversed: ['b', 'a'],
+      };
+      const compare = (left: string, operator: string, right: string) =>
+        evaluateCondition(
+          { id: 'cond', type: 'condition', left, operator, right },
+          { trigger: values },
+        ).result;
+
+      expect(compare('{{ trigger.a }}', 'equals', '{{ trigger.b }}')).toBe(
+        true,
+      );
+      expect(compare('{{ trigger.a }}', 'not_equals', '{{ trigger.b }}')).toBe(
+        false,
+      );
+      expect(compare('{{ trigger.a }}', 'equals', '{{ trigger.other }}')).toBe(
+        false,
+      );
+      expect(
+        compare('{{ trigger.list }}', 'equals', '{{ trigger.reversed }}'),
+      ).toBe(false);
+    });
   });
 
   describe('text operators', () => {

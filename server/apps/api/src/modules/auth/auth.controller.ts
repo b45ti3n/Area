@@ -4,23 +4,26 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Req,
   Res,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { Response } from 'express';
-import {
-  ACCESS_TOKEN_TTL_SECONDS,
-  REFRESH_COOKIE,
-  REFRESH_COOKIE_PATH,
-} from './auth.constants.js';
+import { hours } from '@nestjs/throttler';
+import type { Request, Response } from 'express';
+import { REFRESH_COOKIE, REFRESH_COOKIE_OPTIONS } from './auth.constants.js';
 import { type LoginInput, loginSchema } from './dto/login.dto.js';
+import {
+  type RefreshTokenInput,
+  refreshTokenSchema,
+} from './dto/refresh-token.dto.js';
 import { type RegisterInput, registerSchema } from './dto/register.dto.js';
 import {
   type VerifyEmailInput,
   verifyEmailSchema,
 } from './dto/verify-email.dto.js';
-import { AuthService } from './auth.service.js';
+import { AuthService, type SignedIn } from './auth.service.js';
 import { Public } from '../../common/decorators/public.decorator.js';
+import { RateLimited } from '../../common/decorators/rate-limited.decorator.js';
 
 interface LoginResponse {
   accessToken: string;
@@ -37,6 +40,8 @@ export class AuthController {
 
   @Post('register')
   @HttpCode(HttpStatus.ACCEPTED)
+  // Each request sends an email: few per address, so nobody's inbox gets flooded.
+  @RateLimited({ email: { limit: 3, ttl: hours(1) } })
   @ApiOperation({
     summary: 'Create an account and send the confirmation email',
     description:
@@ -67,6 +72,7 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  @RateLimited()
   @ApiOperation({
     summary: 'Sign in with email and password',
     description:
@@ -79,22 +85,80 @@ export class AuthController {
     @Body({ schema: loginSchema }) body: LoginInput,
     @Res({ passthrough: true }) response: Response,
   ): Promise<LoginResponse> {
-    const signedIn = await this.auth.login(body);
-    const result = {
-      accessToken: signedIn.accessToken,
-      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
-    };
-
-    if (body.client === 'mobile') {
-      return { ...result, refreshToken: signedIn.refreshToken };
-    }
-    response.cookie(REFRESH_COOKIE, signedIn.refreshToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'strict',
-      path: REFRESH_COOKIE_PATH,
-      expires: signedIn.refreshTokenExpiresAt,
-    });
-    return result;
+    return answer(await this.auth.login(body), response);
   }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'New access token, rotated refresh token',
+    description:
+      'Web: no body, the `area_refresh` cookie. Mobile: `{ "refreshToken": "…" }`. The answer is the one of `/auth/login`.',
+  })
+  @ApiResponse({ status: 200, description: 'New tokens' })
+  @ApiResponse({
+    status: 401,
+    description: '`invalid_refresh_token`: unknown, expired, revoked or reused',
+  })
+  async refresh(
+    @Body({ schema: refreshTokenSchema }) body: RefreshTokenInput,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<LoginResponse> {
+    const signedIn = await this.auth.refresh(
+      body?.refreshToken ?? refreshCookie(request),
+    );
+    return answer(signedIn, response);
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Revoke the refresh token',
+    description:
+      'Same input as `/auth/refresh`. Always 204, even if the token was already invalid.',
+  })
+  @ApiResponse({ status: 204, description: 'Signed out' })
+  async logout(
+    @Body({ schema: refreshTokenSchema }) body: RefreshTokenInput,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    const cookie = refreshCookie(request);
+    await this.auth.logout(body?.refreshToken ?? cookie);
+    if (cookie !== undefined) {
+      response.clearCookie(REFRESH_COOKIE, REFRESH_COOKIE_OPTIONS);
+    }
+  }
+}
+
+/** The body of a sign-in: the refresh token in it for mobile, in a cookie for web. */
+function answer(signedIn: SignedIn, response: Response): LoginResponse {
+  const body = {
+    accessToken: signedIn.accessToken,
+    expiresIn: signedIn.expiresIn,
+  };
+  if (signedIn.client === 'mobile') {
+    return { ...body, refreshToken: signedIn.refreshToken };
+  }
+  response.cookie(REFRESH_COOKIE, signedIn.refreshToken, {
+    ...REFRESH_COOKIE_OPTIONS,
+    expires: signedIn.refreshTokenExpiresAt,
+  });
+  return body;
+}
+
+/** The web client's refresh token, from the `Cookie` header. No cookie parser needed. */
+function refreshCookie(request: Request): string | undefined {
+  for (const pair of (request.headers.cookie ?? '').split(';')) {
+    const [name, ...value] = pair.trim().split('=');
+    if (name === REFRESH_COOKIE) {
+      try {
+        return decodeURIComponent(value.join('='));
+      } catch {
+        return undefined;
+      }
+    }
+  }
+  return undefined;
 }

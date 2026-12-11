@@ -101,7 +101,7 @@ Codes used by every route:
 | 429 | `rate_limited` | Too many requests; `Retry-After` header says when to retry |
 | 500 | `internal_error` | Bug; the response has a `traceId` to find the logs |
 
-Route-specific codes are listed with each route.
+Route-specific codes are listed with each route. Any other 4xx status has the code of its standard name, in snake case (`409` → `conflict`, `410` → `gone`), so the code never says something else than the status.
 
 ### Pagination
 
@@ -109,7 +109,14 @@ Long lists use a cursor: `?limit=20&cursor=<opaque>`. The response is `{ "items"
 
 ### Rate limits
 
-Routes under `/auth` that take an email or a password are limited per IP and per email (for example 10 requests per minute). They return `429 rate_limited` with `Retry-After`.
+Routes under `/auth` that take an email or a password are limited per IP and per email, each route counted apart:
+
+| Route | Per IP | Per email |
+|---|---|---|
+| `POST /auth/register` | 10 a minute | 3 an hour (each request sends an email) |
+| `POST /auth/login` | 10 a minute | 10 every 15 minutes |
+
+The email is counted trimmed and in lower case, as it is stored. Past a limit, the route answers `429 rate_limited` with `Retry-After`, in seconds. The counters live in the API's memory: they restart with it, and each API instance has its own.
 
 ## 2. All routes
 
@@ -256,9 +263,11 @@ Sends a link to `<web>/reset-password?token=…`, valid 30 minutes, single use. 
 - Web: no body, the cookie is sent automatically.
 - Mobile: `{ "refreshToken": "…" }`.
 
-Returns the same body as `/auth/login`, with a new refresh token. The old one is marked `revoked_at` and points to the new one (`replaced_by`).
+Returns the same body as `/auth/login`, with a new refresh token. The old one is marked `revoked_at` and points to the new one (`replaced_by`). The new token goes where the first one of its family went, decided by the `client` stored at sign-in: the cookie for `web`, the body for `mobile`. A new token is valid 30 days from the refresh.
 
 If a refresh token that was **already replaced** is presented, it has been stolen: every token of its `family_id` is revoked and the user must sign in again on every device of that family.
+
+**Never refresh twice at the same time with the same token.** The second request finds the token already replaced, exactly as a thief would, and signs the user out. A web client with several tabs shares one refresh between them (for example a lock with the Web Locks API, `navigator.locks.request('area-refresh', …)`), and refreshes only when the access token expires or a request answers `401 unauthenticated`.
 
 | Status | `code` | When |
 |---|---|---|
@@ -267,7 +276,7 @@ If a refresh token that was **already replaced** is presented, it has been stole
 
 ### `POST /auth/logout` — Refresh token
 
-Same input as `/auth/refresh`. Revokes the refresh token and, on web, clears the cookie. Always `204`, even if the token was already invalid.
+Same input as `/auth/refresh`. Revokes the refresh token and, when the request carried the cookie, clears it. Always `204`, even if the token was already invalid. The access token stays valid until it expires (15 minutes at most): the client forgets it.
 
 ## 4. OIDC sign-in
 
@@ -546,6 +555,8 @@ The user's state for **every** service of the catalogue, in the catalogue's orde
 | `active` | Tokens work | Connected |
 | `needs_reauth` | The provider refused the refresh token (access revoked, password changed) | "Reconnect" button, which starts the connection flow again |
 
+`connection.connectedAt` is the date of the latest consent: reconnecting (after `needs_reauth`, or to change account) sets it again.
+
 When the user disconnects, the connection is deleted, so `connection` is `null`; there is no `revoked` value in the API.
 
 ### `PUT /services/{serviceId}/subscription`
@@ -590,9 +601,9 @@ Removes the subscription and, for an `oauth2` service, the connection (revoked a
 
 ### `GET /services/{serviceId}/connection/callback` — Public, called by the provider
 
-There is no Bearer token on this request: the user is the one stored in the `oauth_flows` row found by `state`.
+There is no Bearer token on this request: the user is the one stored in the `oauth_flows` row found by `state`. The query is never refused: a `code`, `state` or `error` that isn't one string (a repeated parameter) counts as absent, and other parameters the provider adds (`scope`, `authuser`…) are ignored.
 
-1. Find and delete the flow by the hash of `state`; check `purpose='connect'` and the service.
+1. Find and delete the flow by the hash of `state`; check `purpose='connect'`, and that `oauth_flows.service_id` is `{serviceId}`.
 2. Exchange `code` and `code_verifier` for tokens, server to server.
 3. Check that the granted scopes cover the required ones (the user may untick some at the provider).
 4. Fetch an account label (for Google, the account's email).
@@ -604,7 +615,7 @@ There is no Bearer token on this request: the user is the one stored in the `oau
 | Connected | `<web>/services?service=gmail&status=connected` | `area://services?service=gmail&status=connected` |
 | Failed | `<web>/services?service=gmail&error=<code>` | `area://services?service=gmail&error=<code>` |
 
-Error codes in the redirect: `access_denied`, `flow_expired`, `missing_scopes`, `provider_error`.
+Error codes in the redirect: `access_denied`, `flow_expired`, `missing_scopes`, `provider_error` (the provider refused, failed, or didn't answer within 10 seconds), `internal_error` (a bug on the server, logged). This route always redirects: it never answers with an error body, since the user is in a browser tab, not in a client.
 
 ### `DELETE /services/{serviceId}/connection`
 
@@ -724,7 +735,7 @@ Decisions taken here:
 - **At run time, a template becomes text** (`@app/templating`, in `server/libs/templating/`). The engine replaces each `{{ node.key.path }}` in the node's `params` with the value found in the run: the trigger's payload under `trigger`, each earlier node's outputs under its id. The path goes into objects and arrays (`{{ trigger.attachments.0.name }}`). Strings stay as they are, numbers and booleans become their text (`42`, `true`), objects and arrays become JSON. Types are never kept, even when the template is the whole string. Keys and values without a template are kept as they are.
 - **A missing value fails the node.** A value is missing when its node has no outputs in the run, a key on the path is absent, or the value is `null`. An empty string `""` is a value. Rendering then fails, the node is `failed` and the run stops, as when a REAction fails. The error lists every missing value of the node, in the order they appear in `params`, with where each one is: `Missing values for {{ trigger.subject }} in name, {{ trigger.cc }} in embeds.0.title`. It never shows a value. Only a value's own keys are followed, so `{{ trigger.constructor }}` is missing, not code.
 - **A condition operand keeps its type when it is one template.** `"{{ trigger.count }}"` is the number `42`; any other string (`"n={{ trigger.count }}"`) is rendered as text, as params are; numbers and booleans written in the definition stay as they are. Then:
-  - `equals` and `not_equals` compare strictly: `42` is not `"42"`. Objects and arrays are compared by value.
+  - `equals` and `not_equals` compare strictly: `42` is not `"42"`. Objects and arrays are compared by value: the keys of an object in any order, the items of an array in the same order.
   - `contains`, `not_contains` and `starts_with` compare text, case included; a number becomes its text.
   - `greater_than` and `less_than` need two finite numbers (a numeric string such as `"7.5"` counts). Anything else fails the node: `"abc" is not a number`.
   - `is_empty` is true for a missing value, `""`, `[]` and `{}`; `is_not_empty` is its opposite. This is the way to test a missing value.
@@ -937,7 +948,7 @@ Not needed for the MVP if every Action polls.
 | `/api/health/live` | The process answers | Docker Compose `healthcheck`, restarts |
 | `/api/health/ready` | Database reachable, migrations applied, worker heartbeat recent | Load balancer, the mobile app's "check server address" button |
 
-`200 { "status": "ok", "checks": { … } }` or `503` with the failing check.
+`/api/health/live` answers `200 { "status": "ok" }`; the Dockerfile's `HEALTHCHECK` calls it. `/api/health/ready` will answer `200 { "status": "ok", "checks": { … } }` or `503` with the failing check. It isn't built yet: the worker has no heartbeat to check.
 
 ## 11. Schema changes this API needs
 

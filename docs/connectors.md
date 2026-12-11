@@ -9,7 +9,7 @@ Every connector has the same shape (`connector.types.ts`), so the worker can run
 ```ts
 type ReactionHandler = (
   params: Record<string, unknown>,
-  context: { accessToken(): Promise<string> },
+  context: { accessToken(): Promise<string>; signal: AbortSignal },
 ) => Promise<Record<string, unknown>>;
 
 type ActionPoller = (
@@ -33,12 +33,14 @@ type Connector = {
 | `reactions` | One handler per REAction of the service, under the REAction's `id` |
 | Handler input | The node's `params`, as saved in the workflow and validated against the catalogue's JSON Schema, with every `{{ … }}` replaced by its value ([api.md, section 8](api.md#8-workflows)) |
 | Handler context | `accessToken()`: a working access token of the workflow owner's connection to the node's service, refreshed when needed. Only connectors with `auth` call it. It throws `The service gmail is not connected, or needs a new consent` when the owner has no active connection, which fails the node |
+| Handler signal | `signal`: aborted when the node times out (30 seconds). The handler passes it to every request (`fetch(url, { signal })`), so a request still waiting is cancelled and the REAction never acts in the service after its node failed |
 | Handler output | The REAction's `outputs`, with the keys declared in the catalogue. Later nodes reference them: `{{ n2.messageId }}` |
 | Handler failure | The handler throws. The node is marked as failed |
 | `actions` | One poller per Action detected by polling, under the Action's `id` |
 | Poller input | The trigger's `params`, the `cursor` the poller returned last time (`null` on the first poll after the workflow was enabled or its trigger changed), and the current time |
 | Poller output | The new events and the cursor to keep. Each event has a `key`, unique for the workflow (the same key never starts two runs), and a `payload` with the Action's `outputs`, which becomes `trigger` in the run |
 | Poller failure | The poller throws. Nothing is recorded, and the worker polls again on its next round |
+| Event age | Keys are kept 7 days (see [worker.md](worker.md#cleanup)): a poller never returns an event older than that, or it would start a second run. Moving its `cursor` forward is enough |
 
 The catalogue and the connectors must agree: every Action and REAction of the catalogue has its code, and every poller and handler has its catalogue entry, and a service has `auth` exactly when the catalogue says `oauth2`, with the same provider. `catalog-connectors.spec.ts` (in `server/apps/api/src/modules/catalog/`) fails when they don't.
 
@@ -69,6 +71,7 @@ sequenceDiagram
 
 - **A connector never reads or writes the database.** It gets everything as arguments, tokens included, and returns a result. The worker owns the database (runs, hook state, events). This keeps connectors small and testable without a database.
 - **A connector checks its inputs before calling anything.** Params come from users.
+- **Every request gets `context.signal`.** Without it, a request that outlives the timeout still goes through: the node says `failed` while the email was sent.
 - **A connector only calls its own service.** When a URL comes from the user, it is checked against the service's hosts. This blocks server-side request forgery (SSRF): a user cannot make the server call an internal address.
 - **No line break in a value that goes into a header.** A templated value such as `{{ trigger.subject }}` comes from outside; a line break in an email header would start another header (`Bcc: …`). The connector refuses it.
 - **No token or secret in errors or outputs.** Errors and outputs are stored in `node_runs` and shown to the user.

@@ -5,6 +5,7 @@ import { ConnectorsModule } from '@app/connectors';
 import { DatabaseModule } from '@app/database';
 import { OAuthModule } from '@app/oauth';
 import { ROOT_ENV_FILE } from '@app/shared';
+import { ExpiredRows } from './cleanup/expired-rows.js';
 import { validateEnv, type WorkerEnv } from './config/env.js';
 import { RUN_EXECUTOR_OPTIONS, RunExecutor } from './runs/run-executor.js';
 import { RunQueue } from './runs/run-queue.js';
@@ -39,6 +40,7 @@ import { WorkerService } from './worker.service.js';
     RunExecutor,
     TriggerPoller,
     WorkerScheduler,
+    ExpiredRows,
     {
       provide: RUN_EXECUTOR_OPTIONS,
       inject: [ConfigService],

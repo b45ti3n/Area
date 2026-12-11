@@ -13,7 +13,10 @@ export type Connection = typeof connections.$inferSelect;
 /** A service the user subscribed to, with its connection if it has one. */
 export interface UserService {
   serviceId: string;
-  connection: Pick<Connection, 'status' | 'accountLabel' | 'createdAt'> | null;
+  connection: Pick<
+    Connection,
+    'status' | 'accountLabel' | 'connectedAt'
+  > | null;
 }
 
 export interface SaveConnectionInput {
@@ -49,6 +52,7 @@ export class ConnectionsRepository {
             keyId: input.keyId,
             accessExpiresAt: input.accessExpiresAt,
             status: 'active',
+            connectedAt: sql`now()`,
           },
         })
         .returning({ id: connections.id });
@@ -92,17 +96,17 @@ export class ConnectionsRepository {
         serviceId: subscriptions.serviceId,
         status: connections.status,
         accountLabel: connections.accountLabel,
-        createdAt: connections.createdAt,
+        connectedAt: connections.connectedAt,
       })
       .from(subscriptions)
       .leftJoin(connections, eq(connections.id, subscriptions.connectionId))
       .where(eq(subscriptions.userId, userId));
-    return rows.map(({ serviceId, status, accountLabel, createdAt }) => ({
+    return rows.map(({ serviceId, status, accountLabel, connectedAt }) => ({
       serviceId,
       connection:
-        status === null || createdAt === null
+        status === null || connectedAt === null
           ? null
-          : { status, accountLabel, createdAt },
+          : { status, accountLabel, connectedAt },
     }));
   }
 
@@ -126,9 +130,13 @@ export class ConnectionsRepository {
     return connection;
   }
 
-  /** Stores the tokens of a refresh. Undefined keeps the refresh token already stored. */
+  /**
+   * Stores the tokens of a refresh, unless the connection changed since `read` (a new
+   * consent, or another refresh): those tokens are newer, so they stay. Undefined keeps the
+   * refresh token already stored.
+   */
   async updateTokens(
-    id: string,
+    read: ConnectionVersion,
     tokens: {
       accessTokenEnc: string;
       refreshTokenEnc: string | undefined;
@@ -145,14 +153,31 @@ export class ConnectionsRepository {
         keyId: tokens.keyId,
         accessExpiresAt: tokens.accessExpiresAt,
       })
-      .where(eq(connections.id, id));
+      .where(unchangedSince(read));
   }
 
-  /** The provider no longer accepts the tokens: the user has to connect the service again. */
-  async markNeedsReauth(id: string): Promise<void> {
+  /**
+   * The provider no longer accepts the tokens of `read`: the user has to connect the service
+   * again. Does nothing if the connection changed since: the user may have just reconnected.
+   */
+  async markNeedsReauth(read: ConnectionVersion): Promise<void> {
     await this.db
       .update(connections)
       .set({ status: 'needs_reauth' })
-      .where(eq(connections.id, id));
+      .where(unchangedSince(read));
   }
+}
+
+/**
+ * A connection as it was read. Every consent and every refresh stores a new
+ * `accessTokenEnc` (AES-GCM, random IV: never twice the same), so it tells whether the
+ * connection changed since.
+ */
+export type ConnectionVersion = Pick<Connection, 'id' | 'accessTokenEnc'>;
+
+function unchangedSince(read: ConnectionVersion) {
+  return and(
+    eq(connections.id, read.id),
+    eq(connections.accessTokenEnc, read.accessTokenEnc),
+  );
 }

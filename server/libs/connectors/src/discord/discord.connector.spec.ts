@@ -5,6 +5,7 @@ const WEBHOOK_URL = 'https://discord.com/api/webhooks/123/abc';
 /** Discord webhooks need no connection. */
 const context: ReactionContext = {
   accessToken: () => Promise.reject(new Error('No token for Discord')),
+  signal: new AbortController().signal,
 };
 const sendMessage = (params: Record<string, unknown>) =>
   discordConnector.reactions.send_message(params, context);
@@ -36,6 +37,8 @@ describe('discordConnector', () => {
     expect(url.toString()).toBe(`${WEBHOOK_URL}?wait=true`);
     expect(init.method).toBe('POST');
     expect(init.body).toBe(JSON.stringify({ content: 'New issue' }));
+    // The engine aborts it on timeout: the request must not outlive its node.
+    expect(init.signal).toBe(context.signal);
   });
 
   it('fails when Discord answers with an error', async () => {
@@ -83,6 +86,7 @@ describe('discordConnector', () => {
       expect(url.toString()).toBe(`${WEBHOOK_URL}/messages/999`);
       expect(init.method).toBe('PATCH');
       expect(init.body).toBe(JSON.stringify({ content: 'Edited' }));
+      expect(init.signal).toBe(context.signal);
     });
 
     it('keeps the query of the webhook URL, such as a thread', async () => {
