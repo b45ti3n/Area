@@ -38,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.unit.dp
 
+import com.area.workflows.WorkflowCard
+
 @Composable
 fun HomePage(onLogout: () -> Unit) {
     Scaffold(
@@ -138,5 +140,6 @@ fun WorkflowSearchBar() {
 fun WorkflowCardsList()
 {
     LazyColumn {
+        item {WorkflowCard()}
     }
 }
