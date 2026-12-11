@@ -36,6 +36,19 @@
 
   --sea-top: #6fb3ad;
   --sea-bottom: #2b5a6c;
+
+  /* Workflow canvas: always dark, whatever the theme. */
+  --flow: #0f0f10;
+  --flow-dots: #3a3a40;
+  --flow-node: #1c1c1f;
+  --flow-node-hover: #242428;
+  --flow-border: #303035;
+  --flow-text: #ededef;
+  --flow-muted: #8d8d96;
+  --flow-handle: #8d8d96;
+  --flow-edge: #4ade80;
+  --flow-selected: #3b82f6;
+  --flow-danger: #f87171;
 }
 
 [data-theme='dark'] {
@@ -78,6 +91,10 @@
   --focus: var(--on-canvas);
 }
 
+.workflow-canvas {
+  --focus: var(--flow-selected);
+}
+
 @theme inline {
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
@@ -105,6 +122,16 @@
   --color-focus: var(--focus);
   --color-sea-top: var(--sea-top);
   --color-sea-bottom: var(--sea-bottom);
+  --color-flow: var(--flow);
+  --color-flow-node: var(--flow-node);
+  --color-flow-node-hover: var(--flow-node-hover);
+  --color-flow-border: var(--flow-border);
+  --color-flow-text: var(--flow-text);
+  --color-flow-muted: var(--flow-muted);
+  --color-flow-handle: var(--flow-handle);
+  --color-flow-edge: var(--flow-edge);
+  --color-flow-selected: var(--flow-selected);
+  --color-flow-danger: var(--flow-danger);
 }
 
 @layer base {
@@ -113,57 +140,60 @@
   }
 }
 
-/* Workflow canvas (React Flow), drawn with the app's tokens in both themes. */
+/* Workflow canvas (React Flow): a dark board, every edge in one colour. */
 .react-flow {
   --xy-background-color: transparent;
-  --xy-background-pattern-color: color-mix(
-    in srgb,
-    var(--on-canvas) 30%,
-    transparent
-  );
-  --xy-edge-stroke: var(--accent);
-  --xy-edge-stroke-width: 2.5;
-  --xy-edge-stroke-selected: var(--on-canvas);
-  --xy-connectionline-stroke: var(--on-canvas);
-  --xy-connectionline-stroke-width: 2.5;
+  --xy-background-pattern-color: var(--flow-dots);
+  --xy-edge-stroke: var(--flow-edge);
+  --xy-edge-stroke-width: 2;
+  --xy-edge-stroke-selected: var(--flow-edge);
+  --xy-connectionline-stroke: var(--flow-edge);
+  --xy-connectionline-stroke-width: 2;
   --xy-node-background-color: transparent;
   --xy-node-border: none;
   --xy-node-boxshadow-selected: none;
-  --xy-controls-button-background-color: var(--surface);
-  --xy-controls-button-background-color-hover: var(--subtle);
-  --xy-controls-button-color: var(--text);
-  --xy-controls-button-color-hover: var(--text);
-  --xy-controls-button-border-color: var(--border);
+  --xy-controls-button-background-color: var(--flow-node);
+  --xy-controls-button-background-color-hover: var(--flow-node-hover);
+  --xy-controls-button-color: var(--flow-text);
+  --xy-controls-button-color-hover: var(--flow-text);
+  --xy-controls-button-border-color: var(--flow-border);
+  --xy-controls-box-shadow: 0 4px 12px rgb(0 0 0 / 0.4);
   --xy-selection-background-color: color-mix(
     in srgb,
-    var(--on-canvas) 12%,
+    var(--flow-selected) 10%,
     transparent
   );
-  --xy-selection-border: 1px dashed var(--on-canvas);
+  --xy-selection-border: 1px dashed var(--flow-selected);
   --xy-attribution-background-color: transparent;
-  --xy-handle-background-color: var(--accent);
-  --xy-handle-border-color: var(--canvas);
+  --xy-handle-background-color: var(--flow-handle);
+  --xy-handle-border-color: var(--flow-node);
+}
+
+.react-flow__controls {
+  overflow: hidden;
+  border: 1px solid var(--flow-border);
+  border-radius: 0.5rem;
 }
 
 .react-flow__attribution a {
-  color: var(--on-canvas-muted);
+  color: var(--flow-muted);
 }
 
 .react-flow__node:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 6px;
+  outline-offset: 4px;
   border-radius: 0.75rem;
 }
 
-.react-flow__edge.branch-then:not(.selected) .react-flow__edge-path {
-  stroke: var(--success);
-}
-
-.react-flow__edge.branch-else:not(.selected) .react-flow__edge-path {
-  stroke: var(--danger);
+/* A selected edge keeps the colour, and only gets thicker with a soft glow. */
+.react-flow__edge.selected .react-flow__edge-path,
+.react-flow__edge:focus-visible .react-flow__edge-path {
+  stroke-width: 3;
+  filter: drop-shadow(0 0 4px var(--flow-edge));
 }
 
 .react-flow__handle.connectingto,
 .react-flow__handle.valid {
-  filter: drop-shadow(0 0 4px var(--on-canvas));
+  background: var(--flow-edge);
+  filter: drop-shadow(0 0 4px var(--flow-edge));
 }

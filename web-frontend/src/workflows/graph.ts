@@ -19,8 +19,8 @@ export const CONDITION_ID = 'condition';
 export const MAX_NODES = 50;
 
 /** Space between two steps, and between two branches, on the canvas. */
-export const COLUMN = 240;
-export const ROW = 180;
+export const COLUMN = 320;
+export const ROW = 140;
 
 /** A new workflow: a trigger with nothing chosen yet. */
 export function emptyDefinition(): WorkflowDefinition {
@@ -133,7 +133,6 @@ export function makeEdge(
     source,
     target,
     sourceHandle: branch ?? null,
-    className: branch ? `branch-${branch}` : undefined,
   };
 }
 
