@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { DestinationStream } from 'pino';
 import type { Params } from 'nestjs-pino';
 
 /** Values never written to the logs. */
@@ -40,19 +41,20 @@ export function requestId(req: IncomingMessage, res: ServerResponse): string {
 /**
  * Settings of `LoggerModule` from nestjs-pino, shared by the api and the worker: JSON
  * lines, pretty-printed in development only, with the request id and without secrets.
+ * Tests pass `destination` to read the lines; otherwise tests log nothing.
  */
 export function loggerParams(
   nodeEnv: 'development' | 'test' | 'production',
+  destination?: DestinationStream,
 ): Params {
-  return {
-    pinoHttp: {
-      level: nodeEnv === 'test' ? 'silent' : 'info',
-      genReqId: requestId,
-      redact: { paths: REDACTED_PATHS, censor: '[Redacted]' },
-      transport:
-        nodeEnv === 'development'
-          ? { target: 'pino-pretty', options: { singleLine: true } }
-          : undefined,
-    },
+  const options = {
+    level: nodeEnv === 'test' && !destination ? 'silent' : 'info',
+    genReqId: requestId,
+    redact: { paths: REDACTED_PATHS, censor: '[Redacted]' },
+    transport:
+      nodeEnv === 'development'
+        ? { target: 'pino-pretty', options: { singleLine: true } }
+        : undefined,
   };
+  return { pinoHttp: destination ? [options, destination] : options };
 }
