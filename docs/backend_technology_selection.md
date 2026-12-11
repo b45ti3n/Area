@@ -25,7 +25,7 @@ This document explains how the application server stack was chosen: what the ser
 | Persistence | PostgreSQL 16 with Drizzle ORM and drizzle-kit migrations | In place |
 | Logging | pino through `nestjs-pino` | In place: JSON logs (pretty in development), request id from `X-Request-Id`, secrets redacted, `traceId` on `500` |
 | Configuration | `@nestjs/config`, environment validated with Zod at startup | In place |
-| Background jobs | Queue in PostgreSQL (`FOR UPDATE SKIP LOCKED`, or pg-boss) | Planned |
+| Background jobs | Queue in PostgreSQL (`FOR UPDATE SKIP LOCKED`), processed by the worker | In place: see [architecture.md](architecture.md) |
 | Tests, lint, build | Vitest, oxlint (type-aware), Prettier, Nest CLI with rspack, pnpm | In place, run in CI |
 
 Python with FastAPI scored best in the spikes and is the fallback. Go with Huma is a viable alternative that was not chosen.
@@ -139,13 +139,13 @@ Same language and good docs, but no structure (C7) and no worker model (C4). Nes
 |---|---|---|---|
 | Runtime | Node.js 24 LTS | Same as the web client. Pinned in CI (`.github/workflows/ci.yml`), `.nvmrc` and `engines` | In place |
 | Language | TypeScript 6, `strict`, ESM | Nest 12 packages are ESM only | In place |
-| Framework | NestJS 12, monorepo mode | `apps/api`, `apps/worker`, `libs/database` (`libs/shared` declared) | In place |
+| Framework | NestJS 12, monorepo mode | `apps/api`, `apps/worker`, and the libraries `database`, `engine`, `templating`, `connectors`, `oauth`, `shared` ([architecture.md](architecture.md#3-components-and-responsibilities)) | In place |
 | HTTP adapter | Express | Default adapter. Nest also offers Fastify and `NodeAdapter` (faster); switching is a one-line change in `main.ts`, to do only if a measurement asks for it | In place |
 | API description | `@nestjs/swagger` at `/api`, bearer auth declared | N1, C2 | In place |
 | Request validation | Zod schemas through `@Body({ schema })` and a global `StandardSchemaValidationPipe`; strict objects reject unknown fields; failures become `422 validation_failed` | N4. Chosen over `class-validator` DTOs: no classes or decorator metadata, the schemas can be shared with the web client, and `@nestjs/swagger` generates the OpenAPI request bodies from them | In place |
 | Database access | Drizzle ORM + `pg`, schema in `libs/database/src/schema/`, drizzle-kit migrations | Typed queries, schema in TypeScript, versioned SQL. See [data-model.md](data-model.md) | In place |
-| Background jobs | Queue in PostgreSQL (`FOR UPDATE SKIP LOCKED` or pg-boss), processed by `apps/worker` | No Redis or RabbitMQ for the MVP: one less service. Proven in the [PostgreSQL spike](../poc/database/postgreSQL/SPIKE_REPORT.md) | Planned |
-| Scheduling (polling hooks) | `@nestjs/schedule` in the worker, with a lock so one instance polls | N3 | Planned |
+| Background jobs | Queue in PostgreSQL: the `runs` table, claimed with `FOR UPDATE SKIP LOCKED`, processed by `apps/worker` | No Redis or RabbitMQ for the MVP: one less service. Proven in the [PostgreSQL spike](../poc/database/postgreSQL/SPIKE_REPORT.md) | In place ([worker.md](worker.md)) |
+| Scheduling (polling hooks) | `@nestjs/schedule` in the worker; each workflow's `hook_state` row is locked (`SKIP LOCKED`) so one instance polls it | N3 | In place ([worker.md](worker.md#polling-triggers)) |
 | Authentication | Local accounts: argon2id passwords (`@node-rs/argon2`), JWT access tokens (`@nestjs/jwt`, HS256), one global guard with `@Public()` routes, emails through `@nestjs/mail`. OIDC: `openid-client` | N2 | Local accounts in place, OIDC planned |
 | Configuration | `@nestjs/config`, from environment variables, validated with Zod at startup | Secrets never in the repository; the API refuses to start with a missing or wrong variable | In place |
 | Logging | pino (`nestjs-pino`, `pino-http`) | Structured JSON logs; tokens redacted | In place |
@@ -174,6 +174,8 @@ flowchart LR
 ```
 
 The API never calls a third-party service while answering a request that could wait: it writes a job, and the worker runs it. The two apps scale and fail independently, and only PostgreSQL connects them.
+
+This is the layout chosen at the start, with webhooks still planned. The layout as built, with every library, who writes which table, and the scheduling and execution flows, is in [architecture.md](architecture.md).
 
 ## 9. Security
 
