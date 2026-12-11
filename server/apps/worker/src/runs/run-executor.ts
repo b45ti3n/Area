@@ -30,6 +30,10 @@ export const RUN_EXECUTOR_OPTIONS = Symbol('RUN_EXECUTOR_OPTIONS');
 export class RunExecutor implements BeforeApplicationShutdown {
   private readonly logger = new Logger(RunExecutor.name);
   private readonly inFlight = new Set<Promise<void>>();
+  /** The claim round going on, if any: shutdown waits for it. */
+  private claiming?: Promise<number>;
+  /** Set when shutdown begins: no run is claimed after it. */
+  private stopping = false;
 
   constructor(
     private readonly queue: RunQueue,
@@ -40,11 +44,20 @@ export class RunExecutor implements BeforeApplicationShutdown {
 
   /**
    * Claims pending runs while fewer than `concurrency` execute, and starts them without
-   * waiting for them to finish. Returns how many it claimed.
+   * waiting for them to finish. Returns how many it claimed. A call made while a round is
+   * going on joins it; once shutdown has begun, claims nothing.
    */
-  async claimAvailable(): Promise<number> {
+  claimAvailable(): Promise<number> {
+    if (this.stopping) return Promise.resolve(0);
+    this.claiming ??= this.claimWhileRoom().finally(() => {
+      this.claiming = undefined;
+    });
+    return this.claiming;
+  }
+
+  private async claimWhileRoom(): Promise<number> {
     let claimed = 0;
-    while (this.inFlight.size < this.options.concurrency) {
+    while (!this.stopping && this.inFlight.size < this.options.concurrency) {
       const run = await this.queue.claim();
       if (!run) break;
       claimed++;
@@ -64,8 +77,15 @@ export class RunExecutor implements BeforeApplicationShutdown {
     while (this.inFlight.size > 0) await Promise.all(this.inFlight);
   }
 
-  /** Lets the runs in progress finish before the database connection closes. */
+  /**
+   * Stops claiming, then lets the runs in progress finish before the database connection
+   * closes. The scheduler's intervals still fire until `onApplicationShutdown`: they find
+   * `stopping` set. A run claimed by the round going on is waited for too.
+   */
   async beforeApplicationShutdown(): Promise<void> {
+    this.stopping = true;
+    // A failed round has already been logged by the scheduler.
+    await this.claiming?.catch(() => undefined);
     await this.idle();
   }
 

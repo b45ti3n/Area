@@ -87,6 +87,31 @@ describe('Trigger polling (e2e)', () => {
     ]);
   });
 
+  it('picks up where it left off after a restart', async () => {
+    const id = await w.workflow(every5Minutes);
+    await w.poller.pollAll(T0);
+    expect(await w.poller.pollAll(plus(5))).toBe(1);
+
+    // The worker stops: nothing it kept in memory survives. A new one starts.
+    await w.module.close();
+    const restarted = await createTestWorker();
+    try {
+      // The event of 8:05 already ran: the new worker does not run it again.
+      expect(await restarted.poller.pollAll(plus(7))).toBe(0);
+      // It goes on from the saved cursor: the next event is at 8:10, not 5 minutes after it started.
+      expect(await restarted.poller.pollAll(plus(10))).toBe(1);
+      expect(await cursorOf(id)).toMatchObject({
+        cursor: { lastFiredAt: plus(10).toISOString() },
+      });
+      expect(await runsOf(id)).toHaveLength(2);
+    } finally {
+      await restarted.close();
+      // The other tests need a running worker again.
+      await w.db.end();
+      w = await createTestWorker();
+    }
+  });
+
   it('never queues the same event twice, even with an old cursor', async () => {
     const id = await w.workflow(every5Minutes);
     await w.poller.pollAll(T0);

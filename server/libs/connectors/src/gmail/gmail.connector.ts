@@ -100,6 +100,7 @@ async function gmailFetch(
   const accessToken = await context.accessToken();
   const response = await fetch(`${GMAIL_API}${path}`, {
     ...init,
+    signal: context.signal,
     headers: {
       ...init.headers,
       Authorization: `Bearer ${accessToken}`,

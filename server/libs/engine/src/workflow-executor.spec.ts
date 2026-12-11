@@ -353,6 +353,57 @@ describe('executeWorkflow', () => {
       ]);
     });
 
+    it('aborts the signal of a reaction that times out, so its requests stop', async () => {
+      let signal: AbortSignal | undefined;
+      const result = await run(
+        chain(reaction('a', {}, 'slow')),
+        registry({
+          slow: (_params, context) => {
+            signal = context.signal;
+            return new Promise(() => {});
+          },
+        }),
+        { timeoutMs: 20 },
+      );
+      expect(result.error?.message).toBe('Timed out after 20ms');
+      expect(signal?.aborted).toBe(true);
+    });
+
+    it('reports the timeout, not the abort error, when the request is cancelled', async () => {
+      const result = await run(
+        chain(reaction('a', {}, 'fetching')),
+        registry({
+          // What `fetch(url, { signal })` does when the signal aborts.
+          fetching: (_params, { signal }) =>
+            new Promise((_, reject) => {
+              signal.addEventListener('abort', () =>
+                reject(
+                  new DOMException('This operation was aborted', 'AbortError'),
+                ),
+              );
+            }),
+        }),
+        { timeoutMs: 20 },
+      );
+      expect(result.error?.message).toBe('Timed out after 20ms');
+    });
+
+    it('leaves the signal alone when the reaction finishes in time', async () => {
+      let signal: AbortSignal | undefined;
+      await run(
+        chain(reaction('a', {}, 'quick')),
+        registry({
+          quick: async (_params, context) => {
+            signal = context.signal;
+            return {};
+          },
+        }),
+        { timeoutMs: 20 },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      expect(signal?.aborted).toBe(false);
+    });
+
     it('stores "Unknown error" for something thrown that is not an Error', async () => {
       const result = await run(
         chain(reaction('a', {}, 'odd')),

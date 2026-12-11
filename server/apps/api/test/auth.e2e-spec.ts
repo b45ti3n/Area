@@ -349,6 +349,203 @@ describe('Local accounts (e2e)', () => {
     });
   });
 
+  describe('POST /auth/refresh and /auth/logout', () => {
+    const invalidRefreshToken = {
+      status: 401,
+      code: 'invalid_refresh_token',
+      title: 'Unknown, expired, revoked or reused refresh token',
+    };
+    const refresh = () => http().post('/api/v1/auth/refresh');
+    const logout = () => http().post('/api/v1/auth/logout');
+
+    /** The `area_refresh` cookie a response sets, as a `Cookie` header. */
+    function cookieOf(response: request.Response): string {
+      const [cookie] = response.get('Set-Cookie') ?? [];
+      const match = /^(area_refresh=[^;]*)/.exec(cookie ?? '');
+      if (!match) throw new Error('No area_refresh cookie');
+      return match[1];
+    }
+
+    async function signIn(client: 'web' | 'mobile') {
+      await confirmedAccount();
+      return login({
+        email: 'ada@example.com',
+        password: PASSWORD,
+        client,
+      }).expect(200);
+    }
+
+    it('web: rotates the cookie, and the new access token works', async () => {
+      const cookie = cookieOf(await signIn('web'));
+
+      const response = await refresh().set('Cookie', cookie).expect(200);
+
+      expect(response.body).toEqual({
+        accessToken: expect.any(String),
+        expiresIn: 900,
+      });
+      const next = cookieOf(response);
+      expect(next).not.toBe(cookie);
+      const [setCookie] = response.get('Set-Cookie') ?? [];
+      expect(setCookie).toContain('Path=/api/v1/auth');
+      expect(setCookie).toContain('HttpOnly');
+      await http()
+        .get('/api/v1/users/me')
+        .set('Authorization', `Bearer ${response.body.accessToken}`)
+        .expect(200);
+
+      const { rows } = await t.db.query<{
+        id: string;
+        family_id: string;
+        revoked: boolean;
+        replaced_by: string | null;
+      }>(
+        'SELECT id, family_id, revoked_at IS NOT NULL AS revoked, replaced_by FROM refresh_tokens ORDER BY created_at, revoked_at NULLS LAST',
+      );
+      expect(rows).toHaveLength(2);
+      const [old, created] = rows;
+      expect(old).toMatchObject({ revoked: true, replaced_by: created.id });
+      expect(created).toMatchObject({
+        revoked: false,
+        replaced_by: null,
+        family_id: old.family_id,
+      });
+    });
+
+    it('mobile: takes the token in the body and answers it in the body', async () => {
+      const signedIn = await signIn('mobile');
+
+      const response = await refresh()
+        .send({ refreshToken: signedIn.body.refreshToken })
+        .expect(200);
+
+      expect(response.body).toEqual({
+        accessToken: expect.any(String),
+        expiresIn: 900,
+        refreshToken: expect.any(String),
+      });
+      expect(response.body.refreshToken).not.toBe(signedIn.body.refreshToken);
+      expect(response.get('Set-Cookie')).toBeUndefined();
+    });
+
+    it('signs the family out when a replaced token comes back', async () => {
+      const cookie = cookieOf(await signIn('web'));
+      const next = cookieOf(await refresh().set('Cookie', cookie).expect(200));
+
+      await refresh()
+        .set('Cookie', cookie)
+        .expect(401)
+        .expect(invalidRefreshToken);
+      await refresh().set('Cookie', next).expect(401);
+    });
+
+    it('gives one new token when two requests carry the same one at once', async () => {
+      const cookie = cookieOf(await signIn('web'));
+
+      const statuses = await Promise.all([
+        refresh().set('Cookie', cookie),
+        refresh().set('Cookie', cookie),
+      ]);
+
+      expect(statuses.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+        200, 401,
+      ]);
+    });
+
+    it('refuses no token, an unknown one, and an unknown field', async () => {
+      await refresh().expect(401).expect(invalidRefreshToken);
+      await refresh()
+        .set('Cookie', 'area_refresh=unknown')
+        .expect(401)
+        .expect(invalidRefreshToken);
+      await refresh().send({ refreshToken: 'unknown' }).expect(401);
+      const response = await refresh().send({ token: 'x' }).expect(422);
+      expect(response.body.errors).toEqual([
+        { path: '/token', code: 'unknown_field' },
+      ]);
+    });
+
+    it('web logout: revokes the token and clears the cookie', async () => {
+      const cookie = cookieOf(await signIn('web'));
+
+      const response = await logout().set('Cookie', cookie).expect(204);
+
+      const [cleared] = response.get('Set-Cookie') ?? [];
+      expect(cleared).toMatch(/^area_refresh=;/);
+      expect(cleared).toContain('Path=/api/v1/auth');
+      expect(cleared).toContain('Expires=Thu, 01 Jan 1970');
+      await refresh().set('Cookie', cookie).expect(401);
+    });
+
+    it('mobile logout: revokes the token from the body', async () => {
+      const signedIn = await signIn('mobile');
+
+      const response = await logout()
+        .send({ refreshToken: signedIn.body.refreshToken })
+        .expect(204);
+
+      expect(response.get('Set-Cookie')).toBeUndefined();
+      await refresh()
+        .send({ refreshToken: signedIn.body.refreshToken })
+        .expect(401);
+    });
+
+    it('logout answers 204 even without a valid token', async () => {
+      await logout().expect(204);
+      await logout().send({ refreshToken: 'unknown' }).expect(204);
+    });
+  });
+
+  describe('rate limits', () => {
+    const rateLimited = {
+      status: 429,
+      code: 'rate_limited',
+      title: 'Too many requests',
+    };
+
+    it('refuses the 11th sign-in of an IP in a minute, and only on that route', async () => {
+      for (let i = 0; i < 10; i++) {
+        await login({
+          email: `user${i}@example.com`,
+          password: PASSWORD,
+          client: 'web',
+        }).expect(401);
+      }
+
+      const response = await login({
+        email: 'other@example.com',
+        password: PASSWORD,
+        client: 'web',
+      })
+        .expect(429)
+        .expect(rateLimited);
+
+      expect(response.type).toBe('application/problem+json');
+      const retryAfter = Number(response.get('Retry-After'));
+      expect(retryAfter).toBeGreaterThan(0);
+      expect(retryAfter).toBeLessThanOrEqual(60);
+      expect(response.get('X-RateLimit-Limit-ip')).toBeUndefined();
+      await register({ email: 'ada@example.com', password: PASSWORD }).expect(
+        202,
+      );
+    });
+
+    it('refuses the 4th registration of an email in an hour, whatever its case', async () => {
+      for (let i = 0; i < 3; i++) {
+        await register({ email: 'ada@example.com', password: PASSWORD }).expect(
+          202,
+        );
+      }
+
+      await register({ email: ' ADA@Example.com', password: PASSWORD })
+        .expect(429)
+        .expect(rateLimited);
+      await register({ email: 'bob@example.com', password: PASSWORD }).expect(
+        202,
+      );
+    });
+  });
+
   describe('authenticated routes', () => {
     const unauthenticated = {
       status: 401,

@@ -5,6 +5,12 @@ export interface ReactionContext {
    * connectors with `auth` call it. Throws when the service is not connected.
    */
   accessToken(): Promise<string>;
+  /**
+   * Aborted when the node times out. Pass it to every request (`fetch(url, { signal })`):
+   * a request still waiting is cancelled, so the reaction doesn't act in the service after
+   * its node failed.
+   */
+  signal: AbortSignal;
 }
 
 export type ReactionHandler = (

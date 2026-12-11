@@ -2,13 +2,14 @@
 
 The worker (`server/apps/worker/`) runs workflows in the background, whether or not a client is open. The API never calls a third party inside a request: it only stores workflows, and the worker does the rest.
 
-It does three things, each on its own clock (`worker.scheduler.ts`, with `@nestjs/schedule`):
+It does four things, each on its own clock (`worker.scheduler.ts`, with `@nestjs/schedule`):
 
 | Every | What | Code |
 |---|---|---|
 | 1 second | Takes pending runs and executes them | `runs/run-executor.ts`, `runs/run-queue.ts` |
 | 10 seconds | Polls the triggers of enabled workflows, and queues a run for each new event | `triggers/trigger-poller.ts` |
 | 1 minute | Fails the runs stuck in `running` | `runs/run-queue.ts` (`sweepStale`) |
+| 1 hour | Deletes the rows nothing will read again | `cleanup/expired-rows.ts` |
 
 A round still going when the next one is due makes that one skip, so rounds never pile up.
 
@@ -18,6 +19,7 @@ flowchart LR
     poller[Trigger poller<br/>every 10 s]
     executor[Run executor<br/>every 1 s]
     sweeper[Sweeper<br/>every 1 min]
+    cleanup[Cleanup<br/>every 1 h]
   end
   poller -- "poll(params, cursor)" --> connectors[libs/connectors]
   poller -- "hook_events + pending run<br/>(one transaction)" --> runs[(runs)]
@@ -26,6 +28,7 @@ flowchart LR
   engine -- reaction handlers --> connectors
   executor -- "one row per node" --> nodeRuns[(node_runs)]
   sweeper -- "running > 30 min → failed" --> runs
+  cleanup -- "delete expired rows" --> expired[(hook_events, oauth_flows,<br/>refresh_tokens, email tokens)]
 ```
 
 ## The queue is the `runs` table
@@ -53,7 +56,7 @@ The executor loads the workflow's definition **as it is now** (an edit made afte
 1. The trigger node publishes the payload under `trigger`.
 2. Each REAction renders its `params` (`{{ … }}`, see [api.md, section 8](api.md#8-workflows)), calls its connector, and publishes its outputs under its node id. A connector of an OAuth service (Gmail) asks for the access token of the **workflow's owner** (`ConnectionTokens` from `libs/oauth`, refreshed when needed). When the owner has disconnected the service, or it needs a new consent, the node fails with `The service gmail is not connected, or needs a new consent`.
 3. A condition evaluates to `{ result }` and the run follows its `then` or `else` edge.
-4. The first node that fails stops the run: the run is `failed`, with `error_node_id` and `error_message`. A REAction that takes longer than 30 seconds fails with `Timed out after 30s`. Only the error's message is kept.
+4. The first node that fails stops the run: the run is `failed`, with `error_node_id` and `error_message`. A REAction that takes longer than 30 seconds fails with `Timed out after 30s`, and its requests still waiting are cancelled (the connector's `signal`), so it doesn't act after its node failed. Only the error's message is kept.
 5. Every node that didn't run is `skipped`: the other branch, the nodes after a failure.
 
 Each node is written to `node_runs` as soon as it finishes (`seq` is its position in the run), so `GET /runs/{id}` can show a run in progress. Skipped nodes come last and have no times. There is no `running` node status: the run's own `running` says it.
@@ -73,11 +76,35 @@ A poller that throws rolls the transaction back and is logged; the workflow is p
 
 The cursor starts afresh (the row is deleted) when the trigger changes (`PUT`) and when the workflow is disabled (`PATCH`). So a workflow enabled again doesn't fire for what happened while it was off.
 
+### What survives a restart
+
+Nothing about polling lives in the worker's memory: the cursor and `last_polled_at` are in `hook_state`, and the events already seen are in `hook_events`. A worker that stops and starts again, or another worker that takes over, reads them back and goes on from the saved cursor:
+
+- an event already turned into a run is not run again, because its key is already in `hook_events`;
+- the next event fires when it is due according to the saved cursor, not counted from when the worker started.
+
+The cursor, the new events and their runs are saved in the same transaction: a worker that stops in the middle of a poll leaves the previous state untouched, and the next poll does that round again. Even with an outdated cursor (two workers, a replayed round), `hook_events` stops the duplicates.
+
 The Actions and their cursors are described in [connectors.md](connectors.md#timer).
+
+## Stopping
+
+On `SIGTERM` or `SIGINT`, the worker stops claiming runs at once, lets the runs it already claimed finish, then closes its database connection. Runs still `pending` stay for the next worker. A run can take up to 25 minutes (50 nodes of 30 seconds), so give the container enough time to stop (`stop_grace_period`) or expect the sweeper to fail what was cut off.
 
 ## Stuck runs
 
-A worker that stops in the middle of a run (crash, deployment) leaves it `running`. Once a minute, any run `running` for more than 30 minutes is marked `failed` with `Worker stopped during the run`. 30 minutes is above the longest possible run (50 nodes of 30 seconds). A run the sweeper failed stays failed, even if its worker finishes it after all.
+A worker that stops in the middle of a run (crash, deployment, or a shutdown cut short) leaves it `running`. Once a minute, any run `running` for more than 30 minutes is marked `failed` with `Worker stopped during the run`. 30 minutes is above the longest possible run (50 nodes of 30 seconds). A run the sweeper failed stays failed, even if its worker finishes it after all.
+
+## Cleanup
+
+Once an hour, the worker deletes:
+
+| Table | Rows |
+|---|---|
+| `hook_events` | Older than 7 days (`HOOK_EVENT_RETENTION_DAYS`). A poller must not return an event older than that, see [connectors.md](connectors.md) |
+| `oauth_flows` | Expired: a sign-in or a connection not finished in time |
+| `refresh_tokens` | Whole families whose newest token has expired. Until then, the old tokens stay, so that one presented again still revokes its family |
+| `email_verification_tokens` | Used or expired. Such a link gets the same answer as an unknown one |
 
 ## Configuration
 
@@ -94,6 +121,7 @@ A worker that stops in the middle of a run (crash, deployment) leaves it `runnin
 - `libs/engine`: the engine and the condition operators, without database or network.
 - `libs/connectors`: each connector, with `fetch` replaced.
 - `apps/worker/test/*.e2e-spec.ts`: the queue, the executor, the poller and the sweeper on the test database (`pnpm test:e2e`), with the real connectors and `fetch` replaced.
+  `triggers.e2e-spec.ts` covers the scheduling and the deduplication: one run per due event, no run twice for the same event (even with an old cursor), a worker restarted in the middle that picks up where it left off, a workflow locked by another worker, disabled workflows, a failing poller.
 
 ## Not covered yet
 

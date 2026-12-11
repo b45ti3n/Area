@@ -19,12 +19,13 @@ import {
 import type { AuthenticatedUser } from '../common/interfaces/authenticated-request.interface.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { Public } from '../common/decorators/public.decorator.js';
-import { type AuthorizeInput, authorizeSchema } from './services.schemas.js';
 import {
+  type AuthorizeInput,
+  authorizeSchema,
   type CallbackQuery,
-  ServicesService,
-  type UserServiceState,
-} from './services.service.js';
+  callbackQuerySchema,
+} from './services.schemas.js';
+import { ServicesService, type UserServiceState } from './services.service.js';
 
 @ApiTags('services')
 @ApiBearerAuth()
@@ -80,7 +81,7 @@ export class ServicesController {
   })
   async callback(
     @Param('serviceId') serviceId: string,
-    @Query() query: CallbackQuery,
+    @Query({ schema: callbackQuerySchema }) query: CallbackQuery,
   ): Promise<{ url: string }> {
     return { url: await this.services.callback(serviceId, query) };
   }
