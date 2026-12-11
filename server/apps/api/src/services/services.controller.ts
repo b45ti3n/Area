@@ -24,13 +24,17 @@ import { Public } from '../common/decorators/public.decorator.js';
 import { ApiProblem } from '../common/decorators/api-problem.decorator.js';
 import {
   authorizationSchema,
+  serviceOptionsSchema,
   userServicesSchema,
 } from './dto/services.responses.js';
+import { ServiceOptionsService } from './service-options.service.js';
 import {
   type AuthorizeInput,
   authorizeSchema,
   type CallbackQuery,
   callbackQuerySchema,
+  type OptionsQuery,
+  optionsQuerySchema,
 } from './services.schemas.js';
 import { ServicesService, type UserServiceState } from './services.service.js';
 
@@ -42,7 +46,10 @@ function SignedIn() {
 @ApiTags('services')
 @Controller('services')
 export class ServicesController {
-  constructor(private readonly services: ServicesService) {}
+  constructor(
+    private readonly services: ServicesService,
+    private readonly options: ServiceOptionsService,
+  ) {}
 
   @Get()
   @SignedIn()
@@ -106,6 +113,32 @@ export class ServicesController {
     @Query({ schema: callbackQuerySchema }) query: CallbackQuery,
   ): Promise<{ url: string }> {
     return { url: await this.services.callback(serviceId, query) };
+  }
+
+  @Get(':serviceId/options/:optionsId')
+  @SignedIn()
+  @ApiOperation({
+    summary: 'Choices for a param that names something in the account',
+    description:
+      'For a param with `x-options`. Pass the sibling params named by its `x-options-params` in the query (`?guildId=…`), and `q` to filter by label.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'The choices',
+    standardSchema: serviceOptionsSchema,
+  })
+  @ApiProblem(403, '`forbidden`: the user lacks a permission at the service')
+  @ApiProblem(404, '`not_found`: unknown service or options id')
+  @ApiProblem(409, '`connection_required`: not connected, or needs_reauth')
+  @ApiProblem(422, '`validation_failed`: a query param is missing or wrong')
+  @ApiProblem(502, '`provider_error`: the service failed or refused')
+  listOptions(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('serviceId') serviceId: string,
+    @Param('optionsId') optionsId: string,
+    @Query({ schema: optionsQuerySchema }) query: OptionsQuery,
+  ): Promise<{ value: string; label: string }[]> {
+    return this.options.list(user.id, serviceId, optionsId, query);
   }
 
   @Delete(':serviceId/connection')

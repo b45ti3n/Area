@@ -31,5 +31,10 @@ export function loadTestEnv(): string {
   process.env.MAIL_FROM ??= 'AREA <no-reply@localhost>';
   process.env.GOOGLE_CLIENT_ID ??= 'test-google-client-id';
   process.env.GOOGLE_CLIENT_SECRET ??= 'test-google-client-secret';
+  process.env.DISCORD_CLIENT_ID ??= 'test-discord-client-id';
+  process.env.DISCORD_CLIENT_SECRET ??= 'test-discord-client-secret';
+  process.env.DISCORD_BOT_TOKEN ??= 'test-discord-bot-token';
+  // The worker must not connect to Discord in tests.
+  process.env.DISCORD_GATEWAY_ENABLED = 'false';
   return url;
 }

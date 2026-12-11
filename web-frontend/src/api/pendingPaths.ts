@@ -1,4 +1,4 @@
-import type { Catalog, ServiceState } from '../services/types';
+import type { Catalog, ServiceOption, ServiceState } from '../services/types';
 import type {
   WorkflowDefinition,
   WorkflowDetail,
@@ -15,6 +15,12 @@ type ServiceParams = {
   query?: never;
   header?: never;
   path: { serviceId: string };
+  cookie?: never;
+};
+type OptionsParams = {
+  query?: Record<string, string>;
+  header?: never;
+  path: { serviceId: string; optionsId: string };
   cookie?: never;
 };
 type WorkflowParams = {
@@ -56,6 +62,21 @@ export interface PendingPaths {
         200: Json<{ authorizationUrl: string }>;
         404: Problem;
         409: Problem;
+      };
+    };
+  };
+  '/services/{serviceId}/options/{optionsId}': {
+    parameters: OptionsParams;
+    get: {
+      parameters: OptionsParams;
+      requestBody?: never;
+      responses: {
+        200: Json<ServiceOption[]>;
+        403: Problem;
+        404: Problem;
+        409: Problem;
+        422: Problem;
+        502: Problem;
       };
     };
   };

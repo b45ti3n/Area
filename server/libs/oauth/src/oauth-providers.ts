@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { DiscordOAuthClient } from './discord/discord-oauth.client.js';
 import { GoogleOAuthClient } from './google/google-oauth.client.js';
 import type { OAuthProvider } from './oauth-provider.js';
 
@@ -7,8 +8,11 @@ import type { OAuthProvider } from './oauth-provider.js';
 export class OAuthProviders {
   private readonly providers: Map<string, OAuthProvider>;
 
-  constructor(google: GoogleOAuthClient) {
-    this.providers = new Map([[google.id, google]]);
+  constructor(google: GoogleOAuthClient, discord: DiscordOAuthClient) {
+    this.providers = new Map<string, OAuthProvider>([
+      [google.id, google],
+      [discord.id, discord],
+    ]);
   }
 
   get(id: string): OAuthProvider {

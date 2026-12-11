@@ -29,6 +29,33 @@ describe('ConnectorRegistry', () => {
     );
   });
 
+  it('finds the pushed actions that listen to an event type', () => {
+    expect(registry.listenersOf('discord', 'message_create')).toEqual([
+      'new_message',
+    ]);
+    expect(registry.listenersOf('discord', 'voice_join')).toEqual([
+      'voice_joined',
+    ]);
+    expect(registry.listenersOf('timer', 'message_create')).toEqual([]);
+    expect(registry.getListener('discord', 'new_message').events).toEqual([
+      'message_create',
+    ]);
+    expect(() => registry.getListener('timer', 'schedule')).toThrow(
+      'The service timer has no pushed action schedule',
+    );
+    expect(registry.getPushSource('discord').scopeParam).toBe('guildId');
+    expect(() => registry.getPushSource('timer')).toThrow(
+      'The service timer pushes no events',
+    );
+  });
+
+  it('finds an options provider, and nothing for an unknown id', () => {
+    expect(registry.findOptions('discord', 'channels')).toBeTypeOf('function');
+    expect(registry.findOptions('discord', 'toString')).toBeUndefined();
+    expect(registry.findOptions('discord', 'nope')).toBeUndefined();
+    expect(registry.findOptions('nope', 'channels')).toBeUndefined();
+  });
+
   it('lists the polled actions', () => {
     expect(registry.polledActions()).toEqual([
       ['timer', 'schedule'],

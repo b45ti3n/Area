@@ -15,7 +15,34 @@ import {
   type WorkflowFixture,
 } from './test-worker.js';
 
-const WEBHOOK = 'https://discord.com/api/webhooks/1/abc';
+const DISCORD_API = 'https://discord.com/api/v10';
+const GUILD = '1180000000000000000';
+const CHANNEL = '1180000000000000001';
+const IN_CHANNEL = { guildId: GUILD, channelId: CHANNEL };
+
+/**
+ * Discord as the bot and the owner see it: the owner owns the server, the channel is in
+ * it, and every message gets the id 555.
+ */
+async function discordApi(input: string | URL): Promise<Response> {
+  const url = input.toString();
+  if (url === `${DISCORD_API}/users/@me/guilds`) {
+    return Response.json([
+      { id: GUILD, name: 'Team', owner: true, permissions: '0' },
+    ]);
+  }
+  if (url === `${DISCORD_API}/channels/${CHANNEL}`) {
+    return Response.json({ id: CHANNEL, guild_id: GUILD });
+  }
+  return Response.json({ id: '555' });
+}
+
+/** The requests that post or edit a message, without the permission checks. */
+function messageCalls(fetchMock: ReturnType<typeof vi.fn>) {
+  return (fetchMock.mock.calls as [string, RequestInit][])
+    .filter(([url]) => url.includes('/messages'))
+    .map(([url, init]) => [init.method, url]);
+}
 
 /** Every Monday: send a message, then, on Fridays, edit it. */
 const definition: WorkflowFixture = {
@@ -36,7 +63,7 @@ const definition: WorkflowFixture = {
       type: 'reaction',
       service: 'discord',
       reaction: 'send_message',
-      params: { webhookUrl: WEBHOOK, content: 'Hello {{ trigger.weekday }}' },
+      params: { ...IN_CHANNEL, content: 'Hello {{ trigger.weekday }}' },
     },
     {
       id: 'cond',
@@ -51,7 +78,7 @@ const definition: WorkflowFixture = {
       service: 'discord',
       reaction: 'edit_message',
       params: {
-        webhookUrl: WEBHOOK,
+        ...IN_CHANNEL,
         messageId: '{{ sent.messageId }}',
         content: 'Weekend!',
       },
@@ -61,7 +88,7 @@ const definition: WorkflowFixture = {
       type: 'reaction',
       service: 'discord',
       reaction: 'send_message',
-      params: { webhookUrl: WEBHOOK, content: 'Not Friday' },
+      params: { ...IN_CHANNEL, content: 'Not Friday' },
     },
   ],
   edges: [
@@ -116,6 +143,13 @@ describe('Runs (e2e)', () => {
     return rows;
   }
 
+  /** The Discord workflow, its owner connected to Discord. */
+  async function discordWorkflow() {
+    const workflowId = await w.workflow(definition);
+    await w.connect(workflowId, 'discord', 'owner-token');
+    return workflowId;
+  }
+
   /** Claims what is pending and waits until it has run. */
   async function work() {
     const claimed = await w.executor.claimAvailable();
@@ -124,8 +158,8 @@ describe('Runs (e2e)', () => {
   }
 
   it('runs a pending run through both Discord reactions and records every node', async () => {
-    fetchMock.mockImplementation(async () => Response.json({ id: '555' }));
-    const workflowId = await w.workflow(definition);
+    fetchMock.mockImplementation(discordApi);
+    const workflowId = await discordWorkflow();
     const runId = await w.pendingRun(workflowId, FRIDAY);
 
     expect(await work()).toBe(1);
@@ -149,8 +183,8 @@ describe('Runs (e2e)', () => {
     );
     expect(nodes[0].output).toEqual(FRIDAY);
     expect(nodes[1]).toMatchObject({
-      input: { webhookUrl: WEBHOOK, content: 'Hello friday' },
-      output: { messageId: '555' },
+      input: { ...IN_CHANNEL, content: 'Hello friday' },
+      output: { messageId: '555', channelId: CHANNEL },
       started_at: expect.any(Date),
     });
     expect(nodes[2]).toMatchObject({
@@ -165,16 +199,23 @@ describe('Runs (e2e)', () => {
       finished_at: null,
     });
 
-    const calls = fetchMock.mock.calls as [URL, RequestInit][];
-    expect(calls.map(([url, init]) => [init.method, url.toString()])).toEqual([
-      ['POST', `${WEBHOOK}?wait=true`],
-      ['PATCH', `${WEBHOOK}/messages/555`],
+    expect(messageCalls(fetchMock)).toEqual([
+      ['POST', `${DISCORD_API}/channels/${CHANNEL}/messages`],
+      ['PATCH', `${DISCORD_API}/channels/${CHANNEL}/messages/555`],
     ]);
+    // Each Discord node checked, with the owner's token, that they manage the server.
+    const ownerCalls = (fetchMock.mock.calls as [string, RequestInit][]).filter(
+      ([url]) => url.endsWith('/users/@me/guilds'),
+    );
+    expect(ownerCalls).toHaveLength(2);
+    expect(ownerCalls[0][1].headers).toMatchObject({
+      Authorization: 'Bearer owner-token',
+    });
   });
 
   it('takes the else branch when the condition does not hold', async () => {
-    fetchMock.mockImplementation(async () => Response.json({ id: '1' }));
-    const runId = await w.pendingRun(await w.workflow(definition), {
+    fetchMock.mockImplementation(discordApi);
+    const runId = await w.pendingRun(await discordWorkflow(), {
       ...FRIDAY,
       weekday: 'monday',
     });
@@ -194,7 +235,7 @@ describe('Runs (e2e)', () => {
     fetchMock.mockImplementation(
       async () => new Response(null, { status: 403 }),
     );
-    const runId = await w.pendingRun(await w.workflow(definition), FRIDAY);
+    const runId = await w.pendingRun(await discordWorkflow(), FRIDAY);
     await work();
 
     expect(await runRow(runId)).toMatchObject({
@@ -214,7 +255,7 @@ describe('Runs (e2e)', () => {
   });
 
   it('fails a node whose template has no value, without calling Discord', async () => {
-    const runId = await w.pendingRun(await w.workflow(definition), {});
+    const runId = await w.pendingRun(await discordWorkflow(), {});
     await work();
 
     expect(await runRow(runId)).toMatchObject({
@@ -243,11 +284,11 @@ describe('Runs (e2e)', () => {
   });
 
   it('runs the definition as it is when the run is claimed', async () => {
-    fetchMock.mockImplementation(async () => Response.json({ id: '1' }));
-    const workflowId = await w.workflow(definition);
+    fetchMock.mockImplementation(discordApi);
+    const workflowId = await discordWorkflow();
     const runId = await w.pendingRun(workflowId, FRIDAY);
     const edited = structuredClone(definition);
-    edited.nodes[1].params = { webhookUrl: WEBHOOK, content: 'Edited text' };
+    edited.nodes[1].params = { ...IN_CHANNEL, content: 'Edited text' };
     await w.db.query('UPDATE workflows SET definition = $2 WHERE id = $1', [
       workflowId,
       JSON.stringify(edited),
@@ -255,7 +296,7 @@ describe('Runs (e2e)', () => {
     await work();
 
     expect((await nodeRows(runId))[1].input).toEqual({
-      webhookUrl: WEBHOOK,
+      ...IN_CHANNEL,
       content: 'Edited text',
     });
   });
@@ -364,11 +405,11 @@ describe('Runs (e2e)', () => {
     it('executes no more runs at once than its concurrency', async () => {
       let release!: () => void;
       const gate = new Promise<void>((resolve) => (release = resolve));
-      fetchMock.mockImplementation(async () => {
+      fetchMock.mockImplementation(async (url: string) => {
         await gate;
-        return Response.json({ id: '1' });
+        return discordApi(url);
       });
-      const workflowId = await w.workflow(definition);
+      const workflowId = await discordWorkflow();
       for (let i = 0; i < 3; i++) await w.pendingRun(workflowId, FRIDAY);
 
       expect(await w.executor.claimAvailable()).toBe(2);
@@ -520,9 +561,9 @@ describe('Runs (e2e)', () => {
     function holdDiscord() {
       let release!: () => void;
       const gate = new Promise<void>((resolve) => (release = resolve));
-      fetchMock.mockImplementation(async () => {
+      fetchMock.mockImplementation(async (url: string) => {
         await gate;
-        return Response.json({ id: '1' });
+        return discordApi(url);
       });
       return release;
     }
@@ -530,7 +571,7 @@ describe('Runs (e2e)', () => {
     it('claims no run once shutdown has begun, and lets the one in progress finish', async () => {
       const release = holdDiscord();
       const executor = newExecutor();
-      const workflowId = await w.workflow(definition);
+      const workflowId = await discordWorkflow();
       const running = await w.pendingRun(workflowId, FRIDAY);
       expect(await executor.claimAvailable()).toBe(1);
 
@@ -548,7 +589,7 @@ describe('Runs (e2e)', () => {
     it('waits for the run of a claim going on when shutdown begins, and claims no other', async () => {
       holdDiscord()();
       const executor = newExecutor();
-      const workflowId = await w.workflow(definition);
+      const workflowId = await discordWorkflow();
       const first = await w.pendingRun(workflowId, FRIDAY);
       const second = await w.pendingRun(workflowId, FRIDAY);
       let releaseClaim!: () => void;
@@ -601,8 +642,8 @@ describe('Runs (e2e)', () => {
     });
 
     it('keeps a swept run failed when its worker finishes it after all', async () => {
-      fetchMock.mockImplementation(async () => Response.json({ id: '1' }));
-      const runId = await w.pendingRun(await w.workflow(definition), FRIDAY);
+      fetchMock.mockImplementation(discordApi);
+      const runId = await w.pendingRun(await discordWorkflow(), FRIDAY);
       const run = (await w.queue.claim())!;
       await w.db.query(
         `UPDATE runs SET started_at = now() - interval '31 minutes' WHERE id = $1`,

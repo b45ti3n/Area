@@ -35,10 +35,67 @@ export type ActionPoller = (
   now: Date,
 ) => Promise<{ events: TriggerEvent[]; cursor: unknown }>;
 
+/**
+ * An event the service pushed (a Discord Gateway dispatch…), turned into a flat shape by
+ * its connector. `scope` routes it: it only reaches the workflows whose trigger has
+ * `params[scopeParam] === scope` (a Discord server id).
+ */
+export interface PushEvent {
+  /** What happened, such as `message_create`. Listeners subscribe to types. */
+  type: string;
+  /** Unique for this occurrence, stable when the service delivers it again. */
+  key: string;
+  scope: string;
+  data: Record<string, unknown>;
+}
+
+/**
+ * Detects an Action from pushed events, with no polling. Gets the trigger's `params` and
+ * an event of one of its `events` types; returns the trigger event, or `null` when the
+ * event doesn't match the trigger's filters.
+ */
+export interface ActionListener {
+  events: readonly string[];
+  match(params: Record<string, unknown>, event: PushEvent): TriggerEvent | null;
+}
+
+/** What a check made with the workflow owner's connection gets. */
+export interface OwnerContext {
+  /** A working access token of the owner's connection, as for a reaction. */
+  accessToken(): Promise<string>;
+  signal: AbortSignal;
+}
+
+/** How a service's pushed events reach the workflows allowed to see them. */
+export interface PushSource {
+  /** The trigger param compared with `PushEvent.scope`. */
+  scopeParam: string;
+  /**
+   * Whether the owner may watch `scope`: without it, anyone could read the events of a
+   * scope by naming it in a trigger.
+   */
+  canWatch(scope: string, context: OwnerContext): Promise<boolean>;
+}
+
+/** One choice for a param that names something in the user's account. */
+export interface Option {
+  value: string;
+  label: string;
+}
+
+/**
+ * The choices of an `x-options` param, read with the owner's connection. `query` holds
+ * the sibling params the catalogue names in `x-options-params` (a server id…).
+ */
+export type OptionsProvider = (
+  query: Record<string, string>,
+  context: OwnerContext,
+) => Promise<Option[]>;
+
 /** How the user connects a service with OAuth 2.0. */
 export interface ConnectorAuth {
   /** Who issues the tokens: an id of `@app/oauth`'s providers. */
-  provider: 'google';
+  provider: 'google' | 'discord';
   /** What the Actions and REActions need. The connection is refused without all of them. */
   scopes: string[];
 }
@@ -47,7 +104,35 @@ export type Connector = {
   serviceId: string;
   /** Present when the user must connect the service; absent when it needs no account. */
   auth?: ConnectorAuth;
-  /** One poller per Action id: `{ schedule: ... }`. */
+  /** One poller per polled Action id: `{ schedule: ... }`. */
   actions?: Record<string, ActionPoller>;
+  /** One listener per pushed Action id (catalogue `detection: 'webhook'`). */
+  listeners?: Record<string, ActionListener>;
+  /** Present exactly when `listeners` is. */
+  push?: PushSource;
+  /** One provider per `x-options` id of the catalogue: `{ channels: ... }`. */
+  options?: Record<string, OptionsProvider>;
   reactions: Record<string, ReactionHandler>;
 };
+
+/** Secrets of the AREA app itself (not of a user), read from the environment. */
+export interface ConnectorSecrets {
+  /** Token of the AREA Discord bot. Without it, Discord nodes fail. */
+  discordBotToken?: string;
+}
+
+/** An options provider got a query it can't use (a missing or malformed server id…). */
+export class OptionsQueryError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'OptionsQueryError';
+  }
+}
+
+/** The workflow owner lacks a permission the service requires (Manage Server…). */
+export class PermissionDeniedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PermissionDeniedError';
+  }
+}

@@ -1283,6 +1283,114 @@
         ]
       }
     },
+    "/api/v1/services/{serviceId}/options/{optionsId}": {
+      "get": {
+        "description": "For a param with `x-options`. Pass the sibling params named by its `x-options-params` in the query (`?guildId=…`), and `q` to filter by label.",
+        "operationId": "ServicesController_listOptions",
+        "parameters": [
+          {
+            "name": "serviceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "optionsId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The choices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ServiceOption"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: the user lacks a permission at the service",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: unknown service or options id",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`connection_required`: not connected, or needs_reauth",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`validation_failed`: a query param is missing or wrong",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`provider_error`: the service failed or refused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Choices for a param that names something in the account",
+        "tags": [
+          "services"
+        ]
+      }
+    },
     "/api/v1/services/{serviceId}/connection": {
       "delete": {
         "operationId": "ServicesController_disconnect",
@@ -2065,6 +2173,24 @@
           "id",
           "subscribed",
           "connection"
+        ],
+        "additionalProperties": false
+      },
+      "ServiceOption": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "What the param gets, such as an id"
+          },
+          "label": {
+            "type": "string",
+            "description": "What the user sees, such as #general"
+          }
+        },
+        "required": [
+          "value",
+          "label"
         ],
         "additionalProperties": false
       },

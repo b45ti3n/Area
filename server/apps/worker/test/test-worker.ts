@@ -7,8 +7,11 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import pg from 'pg';
 import { ExpiredRows } from '../src/cleanup/expired-rows.js';
 import { validateEnv } from '../src/config/env.js';
+import { DiscordCommandSync } from '../src/discord/discord-commands.sync.js';
+import { DiscordGateway } from '../src/discord/discord-gateway.service.js';
 import { RUN_EXECUTOR_OPTIONS, RunExecutor } from '../src/runs/run-executor.js';
 import { RunQueue } from '../src/runs/run-queue.js';
+import { EventDispatcher } from '../src/triggers/event-dispatcher.js';
 import { TriggerPoller } from '../src/triggers/trigger-poller.js';
 
 export interface TestWorker {
@@ -16,6 +19,10 @@ export interface TestWorker {
   queue: RunQueue;
   executor: RunExecutor;
   poller: TriggerPoller;
+  dispatcher: EventDispatcher;
+  commandSync: DiscordCommandSync;
+  /** Never connected in tests (`DISCORD_GATEWAY_ENABLED=false`): call `handle` instead. */
+  gateway: DiscordGateway;
   expiredRows: ExpiredRows;
   /** Direct access to the test database. */
   db: pg.Pool;
@@ -73,6 +80,9 @@ export async function createTestWorker(
       RunQueue,
       RunExecutor,
       TriggerPoller,
+      EventDispatcher,
+      DiscordCommandSync,
+      DiscordGateway,
       ExpiredRows,
       {
         provide: RUN_EXECUTOR_OPTIONS,
@@ -92,6 +102,9 @@ export async function createTestWorker(
     queue: module.get(RunQueue),
     executor: module.get(RunExecutor),
     poller: module.get(TriggerPoller),
+    dispatcher: module.get(EventDispatcher),
+    commandSync: module.get(DiscordCommandSync),
+    gateway: module.get(DiscordGateway),
     expiredRows: module.get(ExpiredRows),
     db,
     async reset() {

@@ -5,6 +5,7 @@ import {
   WEEKDAYS,
 } from '@app/connectors';
 import type { Catalog } from './catalog.types.js';
+import { DISCORD_SERVICE } from './services/discord.catalog.js';
 
 /**
  * Only what the server can run: every Action and REAction here has its code in
@@ -103,70 +104,7 @@ export const CATALOG: Catalog = {
       ],
       reactions: [],
     },
-    {
-      id: 'discord',
-      name: 'Discord',
-      description:
-        'Posts to a Discord channel through a webhook made in the channel settings.',
-      auth: { type: 'none' },
-      actions: [],
-      reactions: [
-        {
-          id: 'send_message',
-          name: 'Send a message',
-          description: 'Posts a message to the channel of the webhook.',
-          params: {
-            type: 'object',
-            properties: {
-              webhookUrl: {
-                type: 'string',
-                title: 'Webhook URL',
-                // Not a pattern: a template must still fit. The connector refuses any
-                // URL that isn't a Discord webhook.
-                format: 'uri',
-              },
-              content: {
-                type: 'string',
-                title: 'Message',
-                'x-multiline': true,
-              },
-            },
-            required: ['webhookUrl', 'content'],
-          },
-          outputs: {
-            messageId: { type: 'string', description: 'Id of the message' },
-          },
-        },
-        {
-          id: 'edit_message',
-          name: 'Edit a message',
-          description:
-            'Replaces the text of a message posted by the same webhook.',
-          params: {
-            type: 'object',
-            properties: {
-              webhookUrl: {
-                type: 'string',
-                title: 'Webhook URL',
-                // Not a pattern: a template must still fit. The connector refuses any
-                // URL that isn't a Discord webhook.
-                format: 'uri',
-              },
-              messageId: { type: 'string', title: 'Message id' },
-              content: {
-                type: 'string',
-                title: 'Message',
-                'x-multiline': true,
-              },
-            },
-            required: ['webhookUrl', 'messageId', 'content'],
-          },
-          outputs: {
-            messageId: { type: 'string', description: 'Id of the message' },
-          },
-        },
-      ],
-    },
+    DISCORD_SERVICE,
     {
       id: 'gmail',
       name: 'Gmail',

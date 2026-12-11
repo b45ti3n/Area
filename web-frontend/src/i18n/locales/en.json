@@ -101,7 +101,19 @@
       "moveLater": "Move later",
       "remove": "Remove node",
       "yes": "Yes",
-      "no": "No"
+      "no": "No",
+      "options": {
+        "placeholder": "Search or type a value",
+        "show": "Show the choices for {{field}}",
+        "reload": "Reload the choices for {{field}}",
+        "empty": "Nothing to choose. You can still type a value.",
+        "loading": "Loading the choices…",
+        "waiting": "Choose {{fields}} first to see the choices.",
+        "connect": "Connect {{service}} to choose from a list.",
+        "forbidden": "You can't see these choices. Check that you manage it.",
+        "failed": "Couldn't load the choices. You can still type a value.",
+        "retry": "Try again"
+      }
     },
     "issues": {
       "required": "This field is required.",
@@ -219,6 +231,10 @@
     "errors": {
       "not_found": "This service doesn't exist anymore. Reload the page.",
       "no_auth_needed": "This service needs no account.",
+      "connection_required": "Connect this service first.",
+      "forbidden": "You don't have access to this.",
+      "validation_failed": "Some values are missing or not valid.",
+      "provider_error": "The service didn't answer. Try again later.",
       "network": "Can't reach the server. Check your connection.",
       "unknown": "Something went wrong. Please try again."
     }

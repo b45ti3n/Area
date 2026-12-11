@@ -101,7 +101,19 @@
       "moveLater": "Déplacer après",
       "remove": "Supprimer le nœud",
       "yes": "Oui",
-      "no": "Non"
+      "no": "Non",
+      "options": {
+        "placeholder": "Rechercher ou saisir une valeur",
+        "show": "Afficher les choix pour {{field}}",
+        "reload": "Recharger les choix pour {{field}}",
+        "empty": "Aucun choix. Vous pouvez quand même saisir une valeur.",
+        "loading": "Chargement des choix…",
+        "waiting": "Choisissez d'abord {{fields}} pour voir les choix.",
+        "connect": "Connectez {{service}} pour choisir dans une liste.",
+        "forbidden": "Vous ne pouvez pas voir ces choix. Vérifiez que vous en êtes gestionnaire.",
+        "failed": "Impossible de charger les choix. Vous pouvez quand même saisir une valeur.",
+        "retry": "Réessayer"
+      }
     },
     "issues": {
       "required": "Ce champ est obligatoire.",
@@ -219,6 +231,10 @@
     "errors": {
       "not_found": "Ce service n'existe plus. Rechargez la page.",
       "no_auth_needed": "Ce service ne nécessite aucun compte.",
+      "connection_required": "Connectez d'abord ce service.",
+      "forbidden": "Vous n'avez pas accès à cette ressource.",
+      "validation_failed": "Des valeurs manquent ou ne sont pas valides.",
+      "provider_error": "Le service n'a pas répondu. Réessayez plus tard.",
       "network": "Impossible de joindre le serveur. Vérifiez votre connexion.",
       "unknown": "Une erreur est survenue. Veuillez réessayer."
     }

@@ -8,8 +8,11 @@ import { loggerParams, ROOT_ENV_FILE } from '@app/shared';
 import { LoggerModule } from 'nestjs-pino';
 import { ExpiredRows } from './cleanup/expired-rows.js';
 import { validateEnv, type WorkerEnv } from './config/env.js';
+import { DiscordCommandSync } from './discord/discord-commands.sync.js';
+import { DiscordGateway } from './discord/discord-gateway.service.js';
 import { RUN_EXECUTOR_OPTIONS, RunExecutor } from './runs/run-executor.js';
 import { RunQueue } from './runs/run-queue.js';
+import { EventDispatcher } from './triggers/event-dispatcher.js';
 import { TriggerPoller } from './triggers/trigger-poller.js';
 import { WorkerController } from './worker.controller.js';
 import { WorkerScheduler } from './worker.scheduler.js';
@@ -45,6 +48,9 @@ import { WorkerService } from './worker.service.js';
     RunQueue,
     RunExecutor,
     TriggerPoller,
+    EventDispatcher,
+    DiscordCommandSync,
+    DiscordGateway,
     WorkerScheduler,
     ExpiredRows,
     {

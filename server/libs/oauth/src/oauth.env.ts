@@ -16,6 +16,12 @@ export const oauthEnvShape = {
   GOOGLE_CLIENT_ID: z.string().min(1),
   /** Secret of that OAuth client. */
   GOOGLE_CLIENT_SECRET: z.string().min(1),
+  /** OAuth client of the Discord application, used to connect Discord and add the bot. */
+  DISCORD_CLIENT_ID: z.string().min(1),
+  /** Secret of that OAuth client. */
+  DISCORD_CLIENT_SECRET: z.string().min(1),
+  /** Token of the application's bot: the Discord Actions and REActions act as it. */
+  DISCORD_BOT_TOKEN: z.string().min(1),
 };
 
 const oauthEnvSchema = z.object(oauthEnvShape);

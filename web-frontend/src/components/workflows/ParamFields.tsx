@@ -1,13 +1,17 @@
+import { Link } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button as AriaButton,
   Checkbox,
   CheckboxGroup,
+  ComboBox,
   FieldError,
   Header,
   Input,
   Label,
+  ListBox,
+  ListBoxItem,
   Menu,
   MenuItem,
   MenuSection,
@@ -17,7 +21,7 @@ import {
   TextArea,
   TextField as AriaTextField,
 } from 'react-aria-components';
-import type { ParamSchema } from '../../services';
+import type { ParamSchema, ParamsSchema } from '../../services';
 import type { Reference } from '../../workflows/graph';
 import {
   controlClass,
@@ -26,6 +30,7 @@ import {
   labelClass,
 } from '../ui/fieldStyles';
 import { Select } from '../ui/Select';
+import { useParamOptions, type OptionsState } from './useParamOptions';
 
 /**
  * Inserts `text` into `value` where the caret of `input` is, or at the end.
@@ -62,6 +67,8 @@ function InsertValueMenu({
   return (
     <MenuTrigger>
       <AriaButton
+        // Not the trigger of a ComboBox it may sit in.
+        slot={null}
         aria-label={t('workflows.inspector.insertInto', { field })}
         className="rounded px-1.5 py-0.5 font-mono text-xs text-primary outline-none data-[focus-visible]:outline-2 data-[focus-visible]:outline-focus data-[hovered]:bg-subtle"
       >
@@ -191,9 +198,223 @@ export function TemplateField({
   );
 }
 
+/** The line under a field with `x-options` that says why there is no list. */
+function OptionsHint({
+  state,
+  serviceName,
+  siblings,
+  onRetry,
+}: {
+  state: OptionsState;
+  serviceName: string;
+  siblings: ParamsSchema['properties'];
+  onRetry: () => void;
+}) {
+  const { t } = useTranslation();
+  const retry = (
+    <AriaButton
+      slot={null}
+      onPress={onRetry}
+      className="ml-1 text-primary underline outline-none data-[focus-visible]:outline-2 data-[focus-visible]:outline-focus"
+    >
+      {t('workflows.inspector.options.retry')}
+    </AriaButton>
+  );
+  switch (state.status) {
+    case 'waiting':
+      return (
+        <p className={descriptionClass}>
+          {t('workflows.inspector.options.waiting', {
+            fields: state.missing
+              .map((name) => siblings[name]?.title ?? name)
+              .join(', '),
+          })}
+        </p>
+      );
+    case 'loading':
+      return (
+        <output className={`block ${descriptionClass}`}>
+          {t('workflows.inspector.options.loading')}
+        </output>
+      );
+    case 'error':
+      if (state.code === 'connection_required') {
+        return (
+          <p className={descriptionClass}>
+            <Link to="/services" className="text-primary underline">
+              {t('workflows.inspector.options.connect', {
+                service: serviceName,
+              })}
+            </Link>
+          </p>
+        );
+      }
+      return (
+        <p className={descriptionClass} role="alert">
+          {t(
+            state.code === 'forbidden'
+              ? 'workflows.inspector.options.forbidden'
+              : 'workflows.inspector.options.failed',
+          )}
+          {retry}
+        </p>
+      );
+    default:
+      return null;
+  }
+}
+
+export interface OptionsFieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string | undefined) => void;
+  /** The service whose account the choices come from. */
+  serviceId: string;
+  serviceName: string;
+  schema: ParamSchema;
+  /** The node's params and their schemas, for `x-options-params`. */
+  params: Record<string, unknown>;
+  siblings: ParamsSchema['properties'];
+  references: Reference[];
+  nodeLabel: (nodeId: string) => string;
+  error?: string;
+  isRequired?: boolean;
+}
+
+/**
+ * A field whose choices come from the user's account (`x-options`), such as
+ * a Discord server or channel: a list to filter and pick from, that also
+ * takes any text or a `{{ node.key }}` reference. The param gets the choice's
+ * value (an id) and the user sees its label.
+ */
+export function OptionsField({
+  label,
+  value,
+  onChange,
+  serviceId,
+  serviceName,
+  schema,
+  params,
+  siblings,
+  references,
+  nodeLabel,
+  error,
+  isRequired = false,
+}: OptionsFieldProps) {
+  const { t } = useTranslation();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { state, reload } = useParamOptions(serviceId, schema, params);
+  const options = state.status === 'ready' ? state.options : [];
+  const selected = options.find((option) => option.value === value);
+
+  const setText = (text: string) => {
+    const match = options.find(
+      (option) => option.label.toLowerCase() === text.trim().toLowerCase(),
+    );
+    onChange(match ? match.value : text === '' ? undefined : text);
+  };
+  const insert = (template: string) => {
+    const next = insertAt(value, template, inputRef.current);
+    onChange(next.value);
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.setSelectionRange(next.caret, next.caret);
+    });
+  };
+
+  return (
+    <ComboBox
+      items={options}
+      inputValue={selected?.label ?? value}
+      onInputChange={setText}
+      selectedKey={selected ? selected.value : null}
+      onSelectionChange={(key) => key !== null && onChange(String(key))}
+      allowsCustomValue
+      allowsEmptyCollection={state.status === 'ready'}
+      isInvalid={!!error}
+      isRequired={isRequired}
+      validationBehavior="aria"
+      className="flex flex-col gap-1"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <Label className={labelClass}>{label}</Label>
+        <div className="flex items-center gap-1">
+          {state.status === 'ready' && (
+            <AriaButton
+              slot={null}
+              onPress={reload}
+              aria-label={t('workflows.inspector.options.reload', {
+                field: label,
+              })}
+              className="rounded px-1.5 py-0.5 text-xs text-primary outline-none data-[focus-visible]:outline-2 data-[focus-visible]:outline-focus data-[hovered]:bg-subtle"
+            >
+              ↻
+            </AriaButton>
+          )}
+          <InsertValueMenu
+            field={label}
+            references={references}
+            nodeLabel={nodeLabel}
+            onInsert={insert}
+          />
+        </div>
+      </div>
+      <div className="relative">
+        <Input
+          ref={inputRef}
+          placeholder={
+            state.status === 'ready'
+              ? t('workflows.inspector.options.placeholder')
+              : undefined
+          }
+          className={`${controlClass} pr-8`}
+        />
+        <AriaButton
+          aria-label={t('workflows.inspector.options.show', { field: label })}
+          className="absolute inset-y-0 right-0 px-2 text-sm text-muted outline-none"
+        >
+          ▾
+        </AriaButton>
+      </div>
+      {schema.description && (
+        <Text slot="description" className={descriptionClass}>
+          {schema.description}
+        </Text>
+      )}
+      <OptionsHint
+        state={state}
+        serviceName={serviceName}
+        siblings={siblings}
+        onRetry={reload}
+      />
+      <FieldError className={errorClass}>{error}</FieldError>
+      <Popover className="min-w-(--trigger-width) rounded-md border border-border bg-surface shadow-lg">
+        <ListBox
+          className="max-h-60 overflow-auto p-1 outline-none"
+          renderEmptyState={() => (
+            <p className="px-3 py-2 text-sm text-muted">
+              {t('workflows.inspector.options.empty')}
+            </p>
+          )}
+        >
+          {(option: { value: string; label: string }) => (
+            <ListBoxItem
+              id={option.value}
+              textValue={option.label}
+              className="cursor-default rounded px-3 py-2 text-sm outline-none data-[focused]:bg-subtle data-[selected]:font-semibold"
+            >
+              {option.label}
+            </ListBoxItem>
+          )}
+        </ListBox>
+      </Popover>
+    </ComboBox>
+  );
+}
+
 /**
  * One input of a params form, picked from the parameter's JSON Schema: a
- * dropdown for an `enum`, checkboxes for an array of `enum`, yes / no for a
+ * list from the user's account for `x-options`, a dropdown for an `enum`, checkboxes for an array of `enum`, yes / no for a
  * boolean, a number field for a number, and a text field that takes
  * references for anything else.
  */
@@ -206,6 +427,10 @@ export function ParamField({
   error,
   references,
   nodeLabel,
+  serviceId,
+  serviceName,
+  params,
+  siblings,
 }: {
   name: string;
   schema: ParamSchema;
@@ -215,9 +440,35 @@ export function ParamField({
   error?: string;
   references: Reference[];
   nodeLabel: (nodeId: string) => string;
+  /** The node's service, where `x-options` choices come from. */
+  serviceId: string;
+  serviceName: string;
+  /** The node's params, for `x-options-params`. */
+  params: Record<string, unknown>;
+  /** The schemas of the node's params, to name them in hints. */
+  siblings: ParamsSchema['properties'];
 }) {
   const { t } = useTranslation();
   const label = schema.title ?? name;
+
+  if (schema['x-options']) {
+    return (
+      <OptionsField
+        label={label}
+        value={typeof value === 'string' ? value : ''}
+        onChange={onChange}
+        serviceId={serviceId}
+        serviceName={serviceName}
+        schema={schema}
+        params={params}
+        siblings={siblings}
+        references={references}
+        nodeLabel={nodeLabel}
+        error={error}
+        isRequired={isRequired}
+      />
+    );
+  }
 
   if (schema.type === 'array' && schema.items?.enum) {
     return (

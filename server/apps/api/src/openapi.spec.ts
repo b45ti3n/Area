@@ -25,6 +25,9 @@ describe('OpenAPI description', () => {
     vi.stubEnv('TOKEN_ENCRYPTION_KEY', Buffer.alloc(32, 1).toString('base64'));
     vi.stubEnv('GOOGLE_CLIENT_ID', 'openapi-google-client-id');
     vi.stubEnv('GOOGLE_CLIENT_SECRET', 'openapi-google-client-secret');
+    vi.stubEnv('DISCORD_CLIENT_ID', 'openapi-discord-client-id');
+    vi.stubEnv('DISCORD_CLIENT_SECRET', 'openapi-discord-client-secret');
+    vi.stubEnv('DISCORD_BOT_TOKEN', 'openapi-discord-bot-token');
     vi.stubEnv('WEB_URL', 'http://localhost:8081');
     vi.stubEnv('MAIL_FROM', 'AREA <no-reply@localhost>');
     vi.stubEnv('SMTP_URL', undefined);

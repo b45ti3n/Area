@@ -1,6 +1,7 @@
 import { encrypt, TOKEN_KEY_ID } from '@app/oauth';
 import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
+import { expectToMatchContract } from './contract.js';
 import { createTestApp, type TestApp } from './test-app.js';
 
 describe('Services (e2e)', () => {
@@ -189,6 +190,123 @@ describe('Services (e2e)', () => {
       await ada
         .post('/api/v1/services/nope/connection/authorize', { client: 'web' })
         .expect(404);
+    });
+  });
+
+  describe('POST /services/discord/connection/authorize', () => {
+    it("gives Discord's consent page, which also adds the bot to a server", async () => {
+      const ada = await signedIn();
+      const response = await ada
+        .post('/api/v1/services/discord/connection/authorize', {
+          client: 'web',
+        })
+        .expect(200);
+
+      const url = new URL(response.body.authorizationUrl as string);
+      expect(url.origin + url.pathname).toBe(
+        'https://discord.com/oauth2/authorize',
+      );
+      expect(url.searchParams.get('scope')?.split(' ')).toEqual([
+        'identify',
+        'guilds',
+        'bot',
+        'applications.commands',
+      ]);
+      expect(url.searchParams.get('permissions')).toMatch(/^\d+$/);
+      expect(url.searchParams.get('redirect_uri')).toMatch(
+        /\/api\/v1\/services\/discord\/connection\/callback$/,
+      );
+    });
+  });
+
+  describe('GET /services/{serviceId}/options/{optionsId}', () => {
+    const DISCORD_API = 'https://discord.com/api/v10';
+    const GUILD = '1180000000000000000';
+    const path = '/api/v1/services/{serviceId}/options/{optionsId}';
+
+    /** A Discord connection, whose access token is `owner-token`. */
+    async function connectDiscord(userId: string) {
+      await t.db.query(
+        `INSERT INTO connections
+           (id, user_id, service_id, account_label, access_token_enc, key_id,
+            access_expires_at, status)
+         VALUES (gen_random_uuid(), $1, 'discord', 'Ada', $2, $3,
+                 now() + interval '1 hour', 'active')`,
+        [userId, encrypt('owner-token', key()), TOKEN_KEY_ID],
+      );
+    }
+
+    it('lists the channels of a server the user manages, filtered by q', async () => {
+      const ada = await signedIn();
+      await connectDiscord(ada.id);
+      fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
+        if (url === `${DISCORD_API}/users/@me/guilds`) {
+          expect(init.headers).toMatchObject({
+            Authorization: 'Bearer owner-token',
+          });
+          return Response.json([{ id: GUILD, name: 'Team', owner: true }]);
+        }
+        expect(url).toBe(`${DISCORD_API}/guilds/${GUILD}/channels`);
+        return Response.json([
+          { id: '1', name: 'general', type: 0, position: 0 },
+          { id: '2', name: 'alerts', type: 0, position: 1 },
+        ]);
+      });
+
+      const response = await ada
+        .get(`/api/v1/services/discord/options/channels?guildId=${GUILD}&q=ALE`)
+        .expect(200);
+
+      expect(response.body).toEqual([{ value: '2', label: '#alerts' }]);
+      expectToMatchContract(response, 'get', path);
+    });
+
+    it('answers 409 when Discord is not connected, without calling it', async () => {
+      const ada = await signedIn();
+      const response = await ada
+        .get(`/api/v1/services/discord/options/guilds`)
+        .expect(409);
+      expect(response.body).toMatchObject({ code: 'connection_required' });
+      expectToMatchContract(response, 'get', path);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("answers 403 for another user's server, 422 without a server", async () => {
+      const ada = await signedIn();
+      await connectDiscord(ada.id);
+      fetchMock.mockImplementation(async () => Response.json([]));
+
+      const forbidden = await ada
+        .get(`/api/v1/services/discord/options/channels?guildId=${GUILD}`)
+        .expect(403);
+      expect(forbidden.body).toMatchObject({ code: 'forbidden' });
+      expectToMatchContract(forbidden, 'get', path);
+
+      const invalid = await ada
+        .get(`/api/v1/services/discord/options/channels`)
+        .expect(422);
+      expect(invalid.body).toMatchObject({ code: 'validation_failed' });
+    });
+
+    it('answers 502 when Discord fails', async () => {
+      const ada = await signedIn();
+      await connectDiscord(ada.id);
+      fetchMock.mockImplementation(
+        async () => new Response(null, { status: 500 }),
+      );
+      const response = await ada
+        .get(`/api/v1/services/discord/options/guilds`)
+        .expect(502);
+      expect(response.body).toMatchObject({ code: 'provider_error' });
+      expectToMatchContract(response, 'get', path);
+    });
+
+    it('answers 404 for an unknown service or options id', async () => {
+      const ada = await signedIn();
+      await ada.get('/api/v1/services/nope/options/channels').expect(404);
+      await ada.get('/api/v1/services/discord/options/nope').expect(404);
+      await ada.get('/api/v1/services/gmail/options/channels').expect(404);
+      await http().get('/api/v1/services/discord/options/guilds').expect(401);
     });
   });
 

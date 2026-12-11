@@ -107,6 +107,7 @@ export function createFakeServicesApi(
       Promise.resolve('https://accounts.example/connect'),
     ),
     disconnect: vi.fn<ServicesApi['disconnect']>(() => Promise.resolve()),
+    options: vi.fn<ServicesApi['options']>(() => Promise.resolve([])),
     ...overrides,
   };
 }

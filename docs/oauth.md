@@ -1,6 +1,6 @@
 # Connecting services with OAuth2
 
-How a user connects a service that needs their account, how the server stores the tokens, and how it keeps them working. Gmail (Google) is the first service connected this way. The HTTP contract is in [api.md, section 7](api.md#7-services-of-the-user).
+How a user connects a service that needs their account, how the server stores the tokens, and how it keeps them working. Gmail (Google) and Discord are connected this way. The HTTP contract is in [api.md, section 7](api.md#7-services-of-the-user).
 
 Code:
 - `server/apps/api/src/services/`: the routes (`GET /services`, authorize, callback, disconnect) and the `oauth_flows`.
@@ -12,7 +12,7 @@ Nothing in the routes names a service. For `{serviceId}`:
 
 1. The **catalogue** says whether the service needs a connection (`auth.type = oauth2`). An unknown service is `404`; one with `auth.type = none` is `409 no_auth_needed`.
 2. The service's **connector** says who issues the tokens and which scopes its REActions need (`auth: { provider: 'google', scopes: [...] }`, see [connectors.md](connectors.md#contract)).
-3. The **provider** (`OAuthProviders.get(provider)`, `GoogleOAuthClient` today) builds the consent URL, exchanges the code, refreshes, reads an account label and revokes. It adds its own identity scopes (`openid`, `userinfo.email` for Google) to read the label.
+3. The **provider** (`OAuthProviders.get(provider)`: `GoogleOAuthClient`, `DiscordOAuthClient`) builds the consent URL, exchanges the code, refreshes, reads an account label and revokes. It adds its own identity scopes (`openid`, `userinfo.email` for Google, `identify` for Discord) to read the label.
 
 So connecting another Google service is a connector with `auth`, and a catalogue entry. Another provider (GitHub…) is a class implementing `OAuthProvider`, added to `OAuthProviders`.
 
@@ -117,17 +117,40 @@ Without these variables neither the API nor the worker starts: the worker needs 
 
 In Testing mode, Google only lets the test users in, shows an "unverified app" warning, and expires refresh tokens after 7 days; the connection then becomes `needs_reauth`. Leaving Testing mode needs Google's verification, because the Gmail scopes are sensitive and restricted.
 
+## Setting up Discord
+
+One Discord application serves the whole team: its OAuth client connects users, and its bot acts in their servers.
+
+1. In the [Discord Developer Portal](https://discord.com/developers/applications), create an application.
+2. **OAuth2**: copy the client id and secret, and add the redirect `http://localhost:8080/api/v1/services/discord/connection/callback` (`<API_URL>/api/v1/services/discord/connection/callback`).
+3. **Bot**: reset and copy the token. Under **Privileged Gateway Intents**, switch on **Server Members Intent** (member joined or left) and **Message Content Intent** (the text of messages, for keywords). Without them, the Gateway closes with `4014` and no Discord Action fires. Keep **Public Bot** on: when it is off, only you can add the bot to a server, and other users' connections fail.
+4. **Installation**: keep **Guild Install** (the server one). The consent page asks for `bot` and `applications.commands` itself, with the permissions the REActions need (`DISCORD_BOT_PERMISSIONS` in `libs/connectors/src/discord/discord.bot.ts`): View Channels, Send Messages, Embed Links, Read Message History, Add Reactions, Manage Messages, Pin Messages, Kick Members, Ban Members, Timeout Members.
+5. Fill `.env`:
+
+| Variable | Value |
+|---|---|
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | From step 2 |
+| `DISCORD_BOT_TOKEN` | From step 3. Share it privately, never in the repository: it controls the bot in every user's server |
+
+How it differs from Google:
+
+- **The consent adds the bot to a server.** The user picks one of the servers they manage; connecting again adds the bot to another one. Discord never puts `bot` or `applications.commands` in the token's `scope`, so the connector only requires `guilds`.
+- **The user's token is only for permissions.** It reads which servers the user is in and their permissions (`GET /users/@me/guilds`), to check that they manage the server a workflow acts in. Everything else uses the bot token, which isn't a user's and isn't stored in the database.
+- Access tokens last 7 days and are refreshed like Google's. `prompt=consent` shows the consent page each time, so reconnecting can choose another server.
+- Revoking (`POST https://discord.com/api/oauth2/token/revoke`) ends the user's tokens; it does not remove the bot from their servers. They kick it in Discord.
+
 ## Tests
 
 Unit tests replace Google with a fake (`fetch` stub or fake client) and the repositories with fakes, so they need neither network nor database:
 
 - `token-cipher.spec.ts`: round trip, random IV, no clear text, tampered value, wrong key, bad format.
 - `google-oauth.client.spec.ts`: consent URL, refresh and code exchange requests, account email, revoke, Google's error code.
+- `discord-oauth.client.spec.ts`: the same for Discord, with the bot's scopes and permissions in the consent URL.
 - `services.service.spec.ts`: authorize, every callback outcome above, the services list, and disconnecting.
 - `apps/api/test/services.e2e-spec.ts`: the routes on the test database, with Google's revoke endpoint replaced.
 - `connection-tokens.spec.ts`: every refresh case above.
 
 ## Not covered yet
 
-- Other providers: Google is the only one.
+- Other providers: Google and Discord are the only ones.
 - Deleting expired `oauth_flows` rows that were never used.
