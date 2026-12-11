@@ -34,6 +34,9 @@ api.use(
         : i18n.t('errors.network');
       toastQueue.add({ title, tone: 'error' }, { timeout: 5000 });
     },
+    // The fields that list these choices say themselves why they have none;
+    // a workflow on the canvas may ask for many of them at once.
+    quietPaths: ['/services/{serviceId}/options/{optionsId}'],
   }),
 );
 api.use(createAuthMiddleware(auth));
