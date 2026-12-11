@@ -156,6 +156,15 @@ function ServiceNodeForm({
     const params = { ...node.params };
     if (value === undefined) delete params[key];
     else params[key] = value;
+    // A param whose choices depend on this one (a channel of the chosen
+    // server) no longer fits it.
+    if (params[key] !== node.params[key]) {
+      for (const [other, schema] of Object.entries(
+        entry?.params.properties ?? {},
+      )) {
+        if (schema['x-options-params']?.includes(key)) delete params[other];
+      }
+    }
     onChange({ ...node, params });
   };
 
@@ -215,6 +224,10 @@ function ServiceNodeForm({
                 error={fieldError(key)}
                 references={references}
                 nodeLabel={nodeLabel}
+                serviceId={node.service}
+                serviceName={service?.name ?? node.service}
+                params={node.params}
+                siblings={entry.params.properties}
               />
             ))
           )}

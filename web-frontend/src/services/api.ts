@@ -1,8 +1,24 @@
 import type { ApiClient } from '../api/client';
-import type { Catalog, ServiceState } from './types';
+import type { Catalog, ServiceOption, ServiceState } from './types';
 
 export type ServicesErrorCode =
-  'not_found' | 'no_auth_needed' | 'network' | 'unknown';
+  | 'not_found'
+  | 'no_auth_needed'
+  | 'connection_required'
+  | 'forbidden'
+  | 'validation_failed'
+  | 'provider_error'
+  | 'network'
+  | 'unknown';
+
+/** Problem codes the server sends that keep their own meaning here. */
+const KNOWN_CODES: readonly ServicesErrorCode[] = [
+  'no_auth_needed',
+  'connection_required',
+  'forbidden',
+  'validation_failed',
+  'provider_error',
+];
 
 export class ServicesError extends Error {
   readonly code: ServicesErrorCode;
@@ -23,6 +39,18 @@ export interface ServicesApi {
   authorizeConnection(serviceId: string): Promise<string>;
   /** DELETE /services/{id}/connection. Succeeds if there was no connection. */
   disconnect(serviceId: string): Promise<void>;
+  /**
+   * GET /services/{id}/options/{optionsId}: the choices of a param with
+   * `x-options`, read from the user's account.
+   *
+   * @param query The params named by `x-options-params`, such as `guildId`.
+   */
+  options(
+    serviceId: string,
+    optionsId: string,
+    query: Record<string, string>,
+    signal?: AbortSignal,
+  ): Promise<ServiceOption[]>;
 }
 
 /** The error code of anything thrown by a ServicesApi call. */
@@ -44,7 +72,7 @@ function toServicesError(
   if (response.status === 404) return new ServicesError('not_found');
   const { code } = (body ?? {}) as { code?: unknown };
   return new ServicesError(
-    code === 'no_auth_needed' ? 'no_auth_needed' : 'unknown',
+    KNOWN_CODES.find((known) => known === code) ?? 'unknown',
   );
 }
 
@@ -102,5 +130,12 @@ export function createServicesApi(client: ApiClient): ServicesApi {
         if (servicesErrorCode(error) !== 'not_found') throw error;
       }
     },
+    options: (serviceId, optionsId, query, signal) =>
+      run(() =>
+        client.GET('/services/{serviceId}/options/{optionsId}', {
+          params: { path: { serviceId, optionsId }, query },
+          signal,
+        }),
+      ),
   };
 }

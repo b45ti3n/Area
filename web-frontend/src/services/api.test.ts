@@ -52,6 +52,34 @@ describe('createServicesApi', () => {
     expect(await lastRequest().json()).toEqual({ client: 'web' });
   });
 
+  it('asks for the choices of a param with the params they depend on', async () => {
+    const choices = [{ value: '222', label: '#general' }];
+    const { services, lastRequest } = apiAnswering(Response.json(choices));
+
+    await expect(
+      services.options('discord', 'channels', { guildId: '111' }),
+    ).resolves.toEqual(choices);
+    expect(lastRequest().method).toBe('GET');
+    expect(lastRequest().url).toMatch(
+      /\/services\/discord\/options\/channels\?guildId=111$/,
+    );
+  });
+
+  it.each([
+    [409, 'connection_required'],
+    [403, 'forbidden'],
+    [422, 'validation_failed'],
+    [502, 'provider_error'],
+  ] as const)(
+    'reports a %i %s on choices with its code',
+    async (status, code) => {
+      const { services } = apiAnswering(problem(status, { code }));
+      expect(
+        (await errorOf(services.options('discord', 'guilds', {}))).code,
+      ).toBe(code);
+    },
+  );
+
   it('reports an unknown service as not_found', async () => {
     const { services } = apiAnswering(problem(404, { code: 'not_found' }));
     expect((await errorOf(services.authorizeConnection('nope'))).code).toBe(

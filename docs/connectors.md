@@ -190,7 +190,8 @@ Acts in the workflow owner's Gmail account through the [Gmail API](https://devel
 3. Describe the service in the catalogue (`server/apps/api/src/modules/catalog/catalog.data.ts`) if it is not there yet.
 4. For an OAuth service, set `auth` with its provider and scopes, and call `context.accessToken()` in the handlers. A new provider is added to `@app/oauth` (`OAuthProviders`).
 5. For Actions the service pushes, add `listeners` and `push`, and something that receives the events and calls `EventDispatcher.dispatch(serviceId, event)` in the worker (the Discord Gateway connection, a webhook route).
-6. Write `<service>/<service>.connector.spec.ts` beside it (or one spec per file, as `discord/` does). Replace `fetch` with a mock (`vi.stubGlobal('fetch', ...)`): tests never call the real service.
+6. For a param that refers to something in the user's account (a channel, a folder), give it `x-options` (and `x-options-params` for the params it depends on) in the catalogue, and add the matching provider to the connector's `options`. The web builder then shows a list fed by `GET /services/{serviceId}/options/{optionsId}`: no frontend change, it reads all of this from the catalogue.
+7. Write `<service>/<service>.connector.spec.ts` beside it (or one spec per file, as `discord/` does). Replace `fetch` with a mock (`vi.stubGlobal('fetch', ...)`): tests never call the real service.
 
 ## Not covered yet
 

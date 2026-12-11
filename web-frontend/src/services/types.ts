@@ -19,6 +19,21 @@ export interface ParamSchema {
   default?: unknown;
   /** Show a text area. */
   'x-multiline'?: boolean;
+  /**
+   * Choices read from the user's account (docs/api.md, section 6): the id of
+   * `GET /services/{serviceId}/options/{optionsId}`.
+   */
+  'x-options'?: string;
+  /** The sibling params those choices depend on, sent in the query. */
+  'x-options-params'?: string[];
+}
+
+/** One choice of a param with `x-options`. */
+export interface ServiceOption {
+  /** What the param gets, such as an id. */
+  value: string;
+  /** What the user sees, such as `#general`. */
+  label: string;
 }
 
 /** The JSON Schema of a node's `params`. The builder draws its form from it. */

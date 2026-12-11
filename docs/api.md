@@ -519,8 +519,8 @@ The machine-readable description of what the server offers. The clients build th
 | `auth.type` | `oauth2`: the user must connect the service ([section 7](#7-services-of-the-user)). `none`: subscribing is enough |
 | `detection` | `polling` or `webhook`: how the hook detects the Action. `webhook` means the service pushes the event as it happens (Discord's Gateway), with no polling. Shown to the user ("checked every 5 minutes", "instant") |
 | `params` | A JSON Schema for the node's parameters. The builder draws its form from it; the server validates against it when saving |
-| `params.*.x-options` | When set (for example `"channels"`), the builder fetches the choices from `/services/{serviceId}/options/channels` |
-| `params.*.x-options-params` | The sibling params the choices depend on, sent in that request's query: `["guildId"]` gives `/services/discord/options/channels?guildId=1180…`. The builder fetches again when one of them changes |
+| `params.*.x-options` | When set (for example `"channels"`), the builder fetches the choices from `/services/{serviceId}/options/channels` and shows a list to filter and pick from: the param gets the choice's `value`, the user sees its `label`. The field still takes any text or a template (`{{ trigger.channelId }}`), so the list never blocks the user, for example when the service isn't connected yet |
+| `params.*.x-options-params` | The sibling params the choices depend on, sent in that request's query: `["guildId"]` gives `/services/discord/options/channels?guildId=1180…`. The builder fetches again when one of them changes, waits while one is empty or a template, and clears the param when one changes |
 | `params.*.x-multiline` | Hint for the builder: show a text area |
 | `outputs` | The keys the node publishes. Later nodes may reference only these: `{{ trigger.subject }}`, `{{ node_2.messageId }}` |
 | `example` | A sample output of the Action, used by the builder's preview and by `/workflows/{id}/test` |

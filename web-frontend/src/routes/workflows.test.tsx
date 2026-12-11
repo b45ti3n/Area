@@ -1,6 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearOptionsCache } from '../components/workflows/useParamOptions';
+import {
+  ServicesError,
+  type Catalog,
+  type ServiceDefinition,
+  type ServicesApi,
+} from '../services';
+import { testCatalog } from '../test/fakeServicesApi';
 import { renderApp } from '../test/renderApp';
 import { testSummary, testWorkflow } from '../test/fakeWorkflowsApi';
 import { WorkflowsError, type WorkflowsApi } from '../workflows';
@@ -244,5 +252,230 @@ describe('workflow builder', () => {
     expect(
       await screen.findByText("This workflow doesn't exist anymore."),
     ).toBeInTheDocument();
+  });
+});
+
+/** A service whose params take choices from the user's account. */
+const chat: ServiceDefinition = {
+  id: 'chat',
+  name: 'Chat',
+  description: 'A chat service.',
+  auth: { type: 'oauth2', provider: 'chat' },
+  actions: [
+    {
+      id: 'new_message',
+      name: 'New message',
+      description: 'A message arrives.',
+      detection: 'webhook',
+      params: {
+        type: 'object',
+        properties: {
+          guildId: { type: 'string', title: 'Server', 'x-options': 'guilds' },
+          channelId: {
+            type: 'string',
+            title: 'Channel',
+            'x-options': 'channels',
+            'x-options-params': ['guildId'],
+          },
+        },
+        required: ['guildId'],
+      },
+      outputs: { channelId: { type: 'string', description: 'Its channel' } },
+    },
+  ],
+  reactions: [
+    {
+      id: 'post',
+      name: 'Post',
+      description: 'Posts a message.',
+      params: {
+        type: 'object',
+        properties: {
+          guildId: { type: 'string', title: 'Server', 'x-options': 'guilds' },
+          channelId: {
+            type: 'string',
+            title: 'Channel',
+            'x-options': 'channels',
+            'x-options-params': ['guildId'],
+          },
+        },
+        required: ['guildId', 'channelId'],
+      },
+      outputs: {},
+    },
+  ],
+};
+const chatCatalog: Catalog = {
+  ...testCatalog,
+  services: [...testCatalog.services, chat],
+};
+
+/** Choices per options id; channels depend on the server. */
+const chatOptions = vi.fn<ServicesApi['options']>(
+  async (_serviceId, optionsId, query) => {
+    if (optionsId === 'guilds') {
+      return [
+        { value: '111', label: 'My server' },
+        { value: '333', label: 'Other server' },
+      ];
+    }
+    return query.guildId === '111'
+      ? [{ value: '222', label: '#general' }]
+      : [{ value: '444', label: '#random' }];
+  },
+);
+
+/** Opens the choices of the field labelled `label` and picks `option`. */
+async function pick(label: string, option: string) {
+  await userEvent.click(
+    within(inspector()).getByRole('button', {
+      name: new RegExp(`^Show the choices for ${label}`),
+    }),
+  );
+  await userEvent.click(await screen.findByRole('option', { name: option }));
+}
+
+const field = (label: string) =>
+  within(inspector()).getByRole('combobox', { name: label });
+
+describe('choices from the account', () => {
+  beforeEach(() => {
+    clearOptionsCache();
+    chatOptions.mockClear();
+  });
+
+  it('lists the choices the server gives, and the ones that depend on another param', async () => {
+    const { workflows } = renderApp('/workflows/new', {
+      loggedIn: true,
+      services: {
+        catalog: vi.fn<ServicesApi['catalog']>(async () => chatCatalog),
+        options: chatOptions,
+      },
+    });
+
+    await screen.findByRole('complementary', { name: 'Node settings' });
+    await choose('Service', 'Chat');
+    await choose('Trigger', 'New message');
+    expect(inspector()).toHaveTextContent(
+      'Choose Server first to see the choices.',
+    );
+
+    await pick('Server', 'My server');
+    expect(field('Server')).toHaveValue('My server');
+    expect(chatOptions).toHaveBeenCalledWith(
+      'chat',
+      'guilds',
+      {},
+      expect.any(AbortSignal),
+    );
+
+    await pick('Channel', '#general');
+    expect(field('Channel')).toHaveValue('#general');
+    expect(chatOptions).toHaveBeenCalledWith(
+      'chat',
+      'channels',
+      { guildId: '111' },
+      expect.any(AbortSignal),
+    );
+
+    // Another server: the channel of the first one doesn't fit anymore.
+    await pick('Server', 'Other server');
+    expect(field('Channel')).toHaveValue('');
+    await pick('Channel', '#random');
+
+    // A reaction can take a value of the trigger instead of a choice.
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Add a reaction' }),
+    );
+    await choose('Service', 'Chat');
+    await choose('Reaction', 'Post');
+    await pick('Server', 'My server');
+    await userEvent.click(
+      within(inspector()).getByRole('button', {
+        name: 'Insert a value into Channel',
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: /trigger\.channelId/ }),
+    );
+    expect(field('Channel')).toHaveValue('{{ trigger.channelId }}');
+
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Workflow name' }),
+      'Echo',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(workflows.create).toHaveBeenCalled());
+    const [, definition] = workflows.create.mock.calls[0]!;
+    expect(definition.nodes[0]).toMatchObject({
+      params: { guildId: '333', channelId: '444' },
+    });
+    expect(definition.nodes[1]).toMatchObject({
+      params: { guildId: '111', channelId: '{{ trigger.channelId }}' },
+    });
+  });
+
+  it('asks to connect the service, and still takes a typed value', async () => {
+    const options = vi.fn<ServicesApi['options']>(async () => {
+      throw new ServicesError('connection_required');
+    });
+    const { workflows } = renderApp('/workflows/new', {
+      loggedIn: true,
+      services: {
+        catalog: vi.fn<ServicesApi['catalog']>(async () => chatCatalog),
+        options,
+      },
+    });
+
+    await screen.findByRole('complementary', { name: 'Node settings' });
+    await choose('Service', 'Chat');
+    await choose('Trigger', 'New message');
+
+    expect(
+      await within(inspector()).findByRole('link', {
+        name: 'Connect Chat to choose from a list.',
+      }),
+    ).toHaveAttribute('href', '/services');
+    await userEvent.type(field('Server'), '111');
+    expect(field('Server')).toHaveValue('111');
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Add a reaction' }),
+    );
+    await choose('Service', 'Gmail');
+    await choose('Reaction', 'Send an email');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(inspector()).toHaveTextContent('This field is required.'),
+    );
+    expect(workflows.create).not.toHaveBeenCalled();
+  });
+
+  it('offers to try again when the choices could not be loaded', async () => {
+    const options = vi
+      .fn<ServicesApi['options']>()
+      .mockRejectedValueOnce(new ServicesError('provider_error'))
+      .mockResolvedValue([{ value: '111', label: 'My server' }]);
+    renderApp('/workflows/new', {
+      loggedIn: true,
+      services: {
+        catalog: vi.fn<ServicesApi['catalog']>(async () => chatCatalog),
+        options,
+      },
+    });
+
+    await screen.findByRole('complementary', { name: 'Node settings' });
+    await choose('Service', 'Chat');
+    await choose('Trigger', 'New message');
+    await within(inspector()).findByText(/Couldn't load the choices/);
+    await userEvent.click(
+      within(inspector()).getByRole('button', { name: 'Try again' }),
+    );
+
+    await pick('Server', 'My server');
+    expect(field('Server')).toHaveValue('My server');
+    const serverCalls = options.mock.calls.filter(([, id]) => id === 'guilds');
+    expect(serverCalls).toHaveLength(2);
   });
 });
