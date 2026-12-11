@@ -5,7 +5,7 @@ import {
   HttpException,
   Logger,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { STATUS_CODES } from 'node:http';
 import { ApiError } from '../errors/api-error.js';
 
@@ -35,20 +35,25 @@ const INTERNAL_ERROR: Problem = {
 
 /**
  * Turns every error into `application/problem+json` with a stable `code`.
- * Unexpected errors become `500 internal_error`, logged, with nothing internal in the body.
+ * Unexpected errors become `500 internal_error` with a `traceId`: the id of the request,
+ * which finds the full error in the logs. Nothing internal goes in the body.
  */
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
   private readonly logger = new Logger(ProblemDetailsFilter.name);
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const response = host.switchToHttp().getResponse<Response>();
-    const body = this.toProblem(exception);
+    const http = host.switchToHttp();
+    const response = http.getResponse<Response>();
+    // Set by pino-http from the X-Request-Id header, or a new UUID (see @app/shared).
+    const traceId = http.getRequest<Request & { id: string }>().id;
+    const body = this.toProblem(exception, traceId);
     response.status(body.status).type('application/problem+json').json(body);
   }
 
   private toProblem(
     exception: unknown,
+    traceId: string,
   ): { status: number; code: string; title: string } & Record<string, unknown> {
     if (exception instanceof ApiError) {
       return {
@@ -68,12 +73,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       return { status, ...clientError(status) };
     }
 
-    this.logger.error(
-      exception instanceof Error
-        ? (exception.stack ?? exception.message)
-        : String(exception),
-    );
-    return { status: 500, ...INTERNAL_ERROR };
+    // The full error, with its stack, under the same id as the response.
+    this.logger.error({ err: exception, traceId }, 'Unhandled error');
+    return { status: 500, ...INTERNAL_ERROR, traceId };
   }
 }
 

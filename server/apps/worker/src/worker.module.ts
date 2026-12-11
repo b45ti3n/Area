@@ -4,7 +4,8 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { ConnectorsModule } from '@app/connectors';
 import { DatabaseModule } from '@app/database';
 import { OAuthModule } from '@app/oauth';
-import { ROOT_ENV_FILE } from '@app/shared';
+import { loggerParams, ROOT_ENV_FILE } from '@app/shared';
+import { LoggerModule } from 'nestjs-pino';
 import { ExpiredRows } from './cleanup/expired-rows.js';
 import { validateEnv, type WorkerEnv } from './config/env.js';
 import { RUN_EXECUTOR_OPTIONS, RunExecutor } from './runs/run-executor.js';
@@ -22,6 +23,11 @@ import { WorkerService } from './worker.service.js';
       // ${VAR} in a value is replaced by VAR: DATABASE_URL is built from POSTGRES_*.
       expandVariables: true,
       validate: validateEnv,
+    }),
+    LoggerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<WorkerEnv, true>) =>
+        loggerParams(config.get('NODE_ENV', { infer: true })),
     }),
     DatabaseModule.forRootAsync({
       inject: [ConfigService],

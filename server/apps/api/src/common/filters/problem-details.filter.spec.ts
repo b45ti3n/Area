@@ -8,6 +8,8 @@ import type { ArgumentsHost } from '@nestjs/common';
 import { ApiError } from '../errors/api-error.js';
 import { ProblemDetailsFilter } from './problem-details.filter.js';
 
+const TRACE_ID = '3f0c8a52-6b1e-4d7a-9c2f-1a2b3c4d5e6f';
+
 /** What the filter answers to `exception`: status, content type and body. */
 function answer(exception: unknown) {
   const sent: { status?: number; type?: string; body?: unknown } = {};
@@ -26,7 +28,10 @@ function answer(exception: unknown) {
     },
   };
   const host = {
-    switchToHttp: () => ({ getResponse: () => response }),
+    switchToHttp: () => ({
+      getRequest: () => ({ id: TRACE_ID }),
+      getResponse: () => response,
+    }),
   } as unknown as ArgumentsHost;
   new ProblemDetailsFilter().catch(exception, host);
   return sent;
@@ -107,6 +112,7 @@ describe('ProblemDetailsFilter', () => {
       status: 500,
       code: 'internal_error',
       title: 'Internal server error',
+      traceId: TRACE_ID,
     });
     expect(logged).toHaveBeenCalledOnce();
   });
