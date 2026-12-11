@@ -16,7 +16,10 @@ import {
   descriptionClass,
   errorClass,
   labelClass,
+  listItemClass,
+  popoverClass,
 } from './fieldStyles';
+import { CheckMarkIcon, ChevronDownIcon } from './icons';
 
 export interface SelectOption {
   id: Key;
@@ -46,13 +49,16 @@ export function Select({
   ...props
 }: SelectProps) {
   return (
-    <AriaSelect {...props} className={`flex flex-col gap-1 ${className ?? ''}`}>
+    <AriaSelect
+      {...props}
+      className={`flex flex-col gap-1.5 ${className ?? ''}`}
+    >
       <Label className={hideLabel ? 'sr-only' : labelClass}>{label}</Label>
       <Button
-        className={`${controlClass} flex items-center justify-between gap-2 text-left`}
+        className={`${controlClass} flex cursor-default items-center justify-between gap-2 text-left`}
       >
-        <SelectValue />
-        <span aria-hidden="true">▾</span>
+        <SelectValue className="truncate data-[placeholder]:text-muted" />
+        <ChevronDownIcon className="size-4 text-muted" />
       </Button>
       {description && (
         <Text slot="description" className={descriptionClass}>
@@ -60,7 +66,7 @@ export function Select({
         </Text>
       )}
       <FieldError className={errorClass}>{errorMessage}</FieldError>
-      <Popover className="min-w-(--trigger-width) rounded-md border border-border bg-surface shadow-lg">
+      <Popover className={`min-w-(--trigger-width) ${popoverClass}`}>
         <ListBox
           items={options}
           className="max-h-60 overflow-auto p-1 outline-none"
@@ -69,9 +75,10 @@ export function Select({
             <ListBoxItem
               id={option.id}
               textValue={option.label}
-              className="cursor-default rounded px-3 py-2 text-sm outline-none data-[focused]:bg-subtle data-[selected]:font-semibold"
+              className={`group flex items-center justify-between gap-3 ${listItemClass}`}
             >
               {option.label}
+              <CheckMarkIcon className="invisible size-4 text-accent group-data-[selected]:visible" />
             </ListBoxItem>
           )}
         </ListBox>

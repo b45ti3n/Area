@@ -28,7 +28,11 @@ import {
   descriptionClass,
   errorClass,
   labelClass,
+  linkClass,
+  listItemClass,
+  popoverClass,
 } from '../ui/fieldStyles';
+import { ChevronDownIcon, RefreshIcon } from '../ui/icons';
 import { Select } from '../ui/Select';
 import { useParamOptions, type OptionsState } from './useParamOptions';
 
@@ -70,14 +74,11 @@ function InsertValueMenu({
         // Not the trigger of a ComboBox it may sit in.
         slot={null}
         aria-label={t('workflows.inspector.insertInto', { field })}
-        className="rounded px-1.5 py-0.5 font-mono text-xs text-primary outline-none data-[focus-visible]:outline-2 data-[focus-visible]:outline-focus data-[hovered]:bg-subtle"
+        className="flex h-7 min-w-7 cursor-default items-center justify-center rounded-md px-1.5 font-mono text-xs font-medium text-accent outline-none data-[focus-visible]:outline-2 data-[focus-visible]:outline-focus data-[hovered]:bg-subtle"
       >
         {'{ }'}
       </AriaButton>
-      <Popover
-        placement="bottom end"
-        className="w-72 rounded-md border border-border bg-surface text-text shadow-lg"
-      >
+      <Popover placement="bottom end" className={`w-72 ${popoverClass}`}>
         {references.length === 0 ? (
           <p className="p-3 text-sm text-muted">
             {t('workflows.inspector.noValues')}
@@ -100,7 +101,7 @@ function InsertValueMenu({
                       key={r.template}
                       id={r.template}
                       textValue={`${nodeId}.${r.key}`}
-                      className="flex cursor-default flex-col rounded px-3 py-1.5 outline-none data-[focused]:bg-subtle"
+                      className="flex cursor-default flex-col rounded-md px-3 py-1.5 outline-none data-[focused]:bg-subtle"
                     >
                       <span className="font-mono text-xs">
                         {nodeId}.{r.key}
@@ -168,9 +169,9 @@ export function TemplateField({
       isInvalid={!!error}
       isRequired={isRequired}
       validationBehavior="aria"
-      className="flex flex-col gap-1"
+      className="flex flex-col gap-1.5"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-h-7 items-center justify-between gap-2">
         <Label className={labelClass}>{label}</Label>
         <InsertValueMenu
           field={label}
@@ -215,7 +216,7 @@ function OptionsHint({
     <AriaButton
       slot={null}
       onPress={onRetry}
-      className="ml-1 text-primary underline outline-none data-[focus-visible]:outline-2 data-[focus-visible]:outline-focus"
+      className={`ml-1 cursor-default ${linkClass} data-[focus-visible]:outline-2 data-[focus-visible]:outline-focus data-[hovered]:text-accent-hover`}
     >
       {t('workflows.inspector.options.retry')}
     </AriaButton>
@@ -241,7 +242,7 @@ function OptionsHint({
       if (state.code === 'connection_required') {
         return (
           <p className={descriptionClass}>
-            <Link to="/services" className="text-primary underline">
+            <Link to="/services" className={linkClass}>
               {t('workflows.inspector.options.connect', {
                 service: serviceName,
               })}
@@ -334,9 +335,9 @@ export function OptionsField({
       isInvalid={!!error}
       isRequired={isRequired}
       validationBehavior="aria"
-      className="flex flex-col gap-1"
+      className="flex flex-col gap-1.5"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-h-7 items-center justify-between gap-2">
         <Label className={labelClass}>{label}</Label>
         <div className="flex items-center gap-1">
           {state.status === 'ready' && (
@@ -346,9 +347,9 @@ export function OptionsField({
               aria-label={t('workflows.inspector.options.reload', {
                 field: label,
               })}
-              className="rounded px-1.5 py-0.5 text-xs text-primary outline-none data-[focus-visible]:outline-2 data-[focus-visible]:outline-focus data-[hovered]:bg-subtle"
+              className="flex size-7 cursor-default items-center justify-center rounded-md text-accent outline-none data-[focus-visible]:outline-2 data-[focus-visible]:outline-focus data-[hovered]:bg-subtle"
             >
-              ↻
+              <RefreshIcon className="size-3.5" />
             </AriaButton>
           )}
           <InsertValueMenu
@@ -367,13 +368,13 @@ export function OptionsField({
               ? t('workflows.inspector.options.placeholder')
               : undefined
           }
-          className={`${controlClass} pr-8`}
+          className={`${controlClass} !pr-9`}
         />
         <AriaButton
           aria-label={t('workflows.inspector.options.show', { field: label })}
-          className="absolute inset-y-0 right-0 px-2 text-sm text-muted outline-none"
+          className="absolute inset-y-0 right-0 flex w-9 cursor-default items-center justify-center rounded-r-md text-muted outline-none data-[focus-visible]:outline-2 data-[focus-visible]:outline-focus data-[hovered]:text-text"
         >
-          ▾
+          <ChevronDownIcon />
         </AriaButton>
       </div>
       {schema.description && (
@@ -388,7 +389,7 @@ export function OptionsField({
         onRetry={reload}
       />
       <FieldError className={errorClass}>{error}</FieldError>
-      <Popover className="min-w-(--trigger-width) rounded-md border border-border bg-surface shadow-lg">
+      <Popover className={`min-w-(--trigger-width) ${popoverClass}`}>
         <ListBox
           className="max-h-60 overflow-auto p-1 outline-none"
           renderEmptyState={() => (
@@ -401,7 +402,7 @@ export function OptionsField({
             <ListBoxItem
               id={option.value}
               textValue={option.label}
-              className="cursor-default rounded px-3 py-2 text-sm outline-none data-[focused]:bg-subtle data-[selected]:font-semibold"
+              className={listItemClass}
             >
               {option.label}
             </ListBoxItem>
@@ -478,7 +479,7 @@ export function ParamField({
         isInvalid={!!error}
         isRequired={isRequired}
         validationBehavior="aria"
-        className="flex flex-col gap-1"
+        className="flex flex-col gap-1.5"
       >
         <Label className={labelClass}>{label}</Label>
         <div className="flex flex-wrap gap-1.5">
@@ -486,7 +487,7 @@ export function ParamField({
             <Checkbox
               key={option}
               value={option}
-              className="cursor-default rounded-full border border-border px-2.5 py-1 text-xs outline-none data-[focus-visible]:outline-2 data-[focus-visible]:outline-focus data-[hovered]:bg-subtle data-[selected]:border-primary data-[selected]:bg-primary data-[selected]:text-primary-contrast"
+              className="min-h-7 cursor-default rounded-full border border-border/60 px-3 py-1 text-xs font-medium transition-colors outline-none data-[focus-visible]:outline-2 data-[focus-visible]:outline-offset-2 data-[focus-visible]:outline-focus data-[hovered]:bg-subtle data-[selected]:border-accent data-[selected]:bg-accent data-[selected]:text-accent-contrast"
             >
               {option}
             </Checkbox>
@@ -544,7 +545,7 @@ export function ParamField({
         isInvalid={!!error}
         isRequired={isRequired}
         validationBehavior="aria"
-        className="flex flex-col gap-1"
+        className="flex flex-col gap-1.5"
       >
         <Label className={labelClass}>{label}</Label>
         <Input

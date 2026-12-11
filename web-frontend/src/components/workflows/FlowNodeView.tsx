@@ -1,8 +1,15 @@
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import {
+  Handle,
+  Position,
+  useNodeConnections,
+  type NodeProps,
+} from '@xyflow/react';
 import { useTranslation } from 'react-i18next';
 import { catalogEntry, type FlowNode } from '../../workflows/graph';
 import type { ParamSchema, ServiceDefinition } from '../../services';
 import type { Branch, WorkflowNode } from '../../workflows';
+import { HookIcon } from '../Logo';
+import { PlusIcon } from '../ui/icons';
 import { useEditor } from './editorContext';
 import { CheckIcon, NodeTile } from './nodeIcons';
 import { useParamOptions } from './useParamOptions';
@@ -18,6 +25,39 @@ const MAX_FIELDS = 4;
 
 const handleClass =
   '!size-2.5 !min-w-0 !rounded-full !border-2 !border-flow-node !bg-flow-handle transition-transform hover:!scale-150 hover:!bg-flow-edge';
+
+/** Size of the hook lying on its side, in px: the eye on the left, the bend on the right. */
+const HOOK = { width: 40, height: 25 };
+/** How far the bend of the hook reaches over the left edge of the node. */
+const HOOK_OVERLAP = 8;
+
+/**
+ * The hook other nodes link into, on the left of every node but the trigger.
+ * The incoming line ends at its eye and its bend catches the edge of the
+ * node, so a linked node looks hooked. Blue like the lines once something
+ * hangs from it, muted while it waits for a link.
+ */
+function HookHandle() {
+  const linked = useNodeConnections({ handleType: 'target' }).length > 0;
+  return (
+    <Handle
+      type="target"
+      position={Position.Left}
+      className={`hook-handle !min-w-0 !rounded-none !border-0 !bg-transparent ${linked ? 'text-flow-edge' : 'text-flow-muted'}`}
+      style={{
+        top: HEADER_CENTER,
+        left: HOOK_OVERLAP - HOOK.width,
+        width: HOOK.width,
+        height: HOOK.height,
+        transform: 'translateY(-50%)',
+        // The line wrapped around the eye takes the hook's colour too.
+        ['--hook-line' as string]: 'currentColor',
+      }}
+    >
+      <HookIcon className="pointer-events-none absolute top-1/2 left-1/2 h-10 w-auto -translate-x-1/2 -translate-y-1/2 -rotate-90" />
+    </Handle>
+  );
+}
 
 /** Small "+" after a free output: adds a reaction there. */
 function AppendButton({
@@ -42,9 +82,9 @@ function AppendButton({
         event.stopPropagation();
         append(nodeId, branch);
       }}
-      className={`nodrag nopan absolute flex size-5 -translate-y-1/2 items-center justify-center rounded-full border border-flow-border bg-flow-node text-sm leading-none text-flow-muted outline-none hover:border-flow-edge hover:text-flow-edge focus-visible:outline-2 focus-visible:outline-focus ${className}`}
+      className={`nodrag nopan absolute flex size-6 -translate-y-1/2 items-center justify-center rounded-full border border-flow-border bg-flow-node text-flow-muted transition-colors outline-none hover:border-flow-edge hover:text-flow-edge focus-visible:outline-2 focus-visible:outline-focus ${className}`}
     >
-      +
+      <PlusIcon className="size-3.5" />
     </button>
   );
 }
@@ -218,7 +258,7 @@ export function FlowNodeView({ id, data, selected }: NodeProps<FlowNode>) {
   return (
     <div
       className={[
-        'relative w-56 rounded-lg border bg-flow-node text-flow-text shadow-lg shadow-black/40 transition-[border-color,box-shadow]',
+        'relative w-56 rounded-lg border bg-flow-node text-flow-text shadow-lg shadow-scrim/60 transition-[border-color,box-shadow]',
         selected
           ? 'border-flow-selected ring-3 ring-flow-selected/25'
           : hasIssues
@@ -241,14 +281,7 @@ export function FlowNodeView({ id, data, selected }: NodeProps<FlowNode>) {
 
       <FieldList node={node} fields={fields} />
 
-      {!isTrigger && (
-        <Handle
-          type="target"
-          position={Position.Left}
-          className={handleClass}
-          style={{ top: HEADER_CENTER }}
-        />
-      )}
+      {!isTrigger && <HookHandle />}
 
       {isCondition ? (
         <div className="border-t border-flow-border py-1">
@@ -271,7 +304,7 @@ export function FlowNodeView({ id, data, selected }: NodeProps<FlowNode>) {
                   name: title,
                   branch: t(`workflows.node.${branch}`),
                 })}
-                className="top-1/2 -right-9"
+                className="top-1/2 -right-10"
               />
             </div>
           ))}
@@ -287,7 +320,7 @@ export function FlowNodeView({ id, data, selected }: NodeProps<FlowNode>) {
           <AppendButton
             nodeId={id}
             label={t('workflows.node.append', { name: title })}
-            className="top-[26px] -right-9"
+            className="top-[26px] -right-10"
           />
         </>
       )}

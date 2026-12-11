@@ -5,7 +5,7 @@ import { useServicesErrorMessage } from '../services/useServicesErrorMessage';
 import { FormAlert } from './FormAlert';
 import { ServiceIcon } from './ServiceIcon';
 import { Button } from './ui/Button';
-import { DialogTrigger, Modal } from './ui/Modal';
+import { ConfirmBody, DialogTrigger, Modal } from './ui/Modal';
 
 type Status = { label: string; tone: 'ok' | 'danger' | 'muted' };
 
@@ -90,13 +90,13 @@ export function ServiceRow({
   return (
     <article
       aria-labelledby={titleId}
-      className="flex flex-col gap-3 rounded-md bg-surface px-5 py-4 text-text shadow-sm"
+      className="flex flex-col gap-3 rounded-xl border border-line bg-surface px-5 py-4 text-text"
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <ServiceIcon icon={service.icon} />
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-baseline gap-x-3">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
               <h2 id={titleId} className="font-semibold">
                 {service.name}
               </h2>
@@ -110,7 +110,7 @@ export function ServiceRow({
                   : t('services.noAccount')}
               </p>
             </div>
-            <p className="text-sm text-muted">{service.description}</p>
+            <p className="mt-0.5 text-sm text-muted">{service.description}</p>
           </div>
         </div>
 
@@ -136,32 +136,33 @@ export function ServiceRow({
                     })}
                   >
                     {({ close }) => (
-                      <>
-                        <p className="mb-6 text-sm">
-                          {connection.accountLabel
-                            ? t('services.disconnectBody', {
-                                service: service.name,
-                                account: connection.accountLabel,
-                              })
-                            : t('services.disconnectBodyNoAccount', {
-                                service: service.name,
-                              })}
-                        </p>
-                        <div className="flex justify-end gap-2">
-                          <Button variant="secondary" onPress={close}>
-                            {t('services.cancel')}
-                          </Button>
-                          <Button
-                            variant="danger"
-                            onPress={() => {
-                              close();
-                              void disconnect();
-                            }}
-                          >
-                            {t('services.confirmDisconnect')}
-                          </Button>
-                        </div>
-                      </>
+                      <ConfirmBody
+                        actions={
+                          <>
+                            <Button variant="secondary" onPress={close}>
+                              {t('services.cancel')}
+                            </Button>
+                            <Button
+                              variant="danger"
+                              onPress={() => {
+                                close();
+                                void disconnect();
+                              }}
+                            >
+                              {t('services.confirmDisconnect')}
+                            </Button>
+                          </>
+                        }
+                      >
+                        {connection.accountLabel
+                          ? t('services.disconnectBody', {
+                              service: service.name,
+                              account: connection.accountLabel,
+                            })
+                          : t('services.disconnectBodyNoAccount', {
+                              service: service.name,
+                            })}
+                      </ConfirmBody>
                     )}
                   </Modal>
                 </DialogTrigger>

@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { FormAlert } from '../../components/FormAlert';
+import { LoadErrorCard, PageHeader } from '../../components/PageHeader';
 import { ServiceRow } from '../../components/ServiceRow';
 import { Button } from '../../components/ui/Button';
 import i18n from '../../i18n';
@@ -74,24 +75,24 @@ function ServicesPage() {
 
   return (
     <>
-      <h1 className="mb-1 text-2xl font-semibold">{t('services.title')}</h1>
-      <p className="mb-6 text-on-canvas-muted">{t('services.intro')}</p>
+      <PageHeader title={t('services.title')}>{t('services.intro')}</PageHeader>
 
       {search.service && (search.status || search.error) && (
-        <div className="mb-6 flex items-start gap-2 rounded-md bg-surface p-3 text-text [&>div]:mb-0 [&>div]:flex-1">
-          {search.status === 'connected' ? (
-            <FormAlert tone="success">
-              {t('services.callback.connected', {
+        <FormAlert
+          tone={search.status === 'connected' ? 'success' : 'error'}
+          className="mb-4"
+          action={
+            <Button variant="ghost" onPress={dismiss} className="!text-text">
+              {t('services.dismiss')}
+            </Button>
+          }
+        >
+          {search.status === 'connected'
+            ? t('services.callback.connected', {
                 service: nameOf(search.service),
-              })}
-            </FormAlert>
-          ) : (
-            <FormAlert>{callbackError(search.error ?? '')}</FormAlert>
-          )}
-          <Button variant="ghost" onPress={dismiss}>
-            {t('services.dismiss')}
-          </Button>
-        </div>
+              })
+            : callbackError(search.error ?? '')}
+        </FormAlert>
       )}
 
       {catalog.services.length === 0 ? (
@@ -131,9 +132,9 @@ function ServicesLoadError({ error }: ErrorComponentProps) {
   const router = useRouter();
   return (
     <>
-      <h1 className="mb-6 text-2xl font-semibold">{t('services.title')}</h1>
-      <div className="max-w-xl rounded-md bg-surface p-4 text-text">
-        <FormAlert>
+      <PageHeader title={t('services.title')} />
+      <LoadErrorCard>
+        <FormAlert className="self-stretch">
           {servicesErrorCode(error) === 'network'
             ? t('services.errors.network')
             : t('services.loadFailed')}
@@ -141,7 +142,7 @@ function ServicesLoadError({ error }: ErrorComponentProps) {
         <Button onPress={() => void router.invalidate()}>
           {t('services.retry')}
         </Button>
-      </div>
+      </LoadErrorCard>
     </>
   );
 }

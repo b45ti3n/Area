@@ -16,6 +16,7 @@ import {
 import { useIssueMessage } from '../../workflows/useWorkflowMessages';
 import { FormAlert } from '../FormAlert';
 import { Button } from '../ui/Button';
+import { ArrowDownIcon, ArrowUpIcon, TrashIcon } from '../ui/icons';
 import { Select } from '../ui/Select';
 import { ParamField, TemplateField } from './ParamFields';
 
@@ -57,7 +58,7 @@ export function NodeInspector(props: NodeInspectorProps) {
         <h2 className="text-lg font-semibold">
           {t(`workflows.node.${node.type}`)}
         </h2>
-        <p className="font-mono text-xs text-muted">
+        <p className="mt-0.5 font-mono text-xs text-muted">
           {t('workflows.inspector.nodeId', { id: node.id })}
         </p>
       </div>
@@ -76,13 +77,13 @@ export function NodeInspector(props: NodeInspectorProps) {
 
       {outputs.length > 0 && (
         <section>
-          <h3 className="mb-1 text-sm font-semibold">
+          <h3 className="mb-2 text-sm font-semibold">
             {t('workflows.inspector.outputs')}
           </h3>
-          <ul className="flex flex-col gap-0.5 text-xs">
+          <ul className="flex flex-col gap-1 text-xs">
             {outputs.map(([key, output]) => (
               <li key={key}>
-                <code className="rounded bg-subtle px-1">{`${node.id}.${key}`}</code>
+                <code className="rounded bg-subtle px-1 py-0.5">{`${node.id}.${key}`}</code>
                 {output.description && (
                   <span className="text-muted"> — {output.description}</span>
                 )}
@@ -93,19 +94,26 @@ export function NodeInspector(props: NodeInspectorProps) {
       )}
 
       {(onMoveEarlier || onMoveLater || onRemove) && (
-        <div className="flex flex-wrap gap-2 border-t border-border/40 pt-4">
+        <div className="flex flex-wrap gap-2 border-t border-border/20 pt-4">
           {onMoveEarlier && (
             <Button variant="secondary" onPress={onMoveEarlier}>
-              ↑ {t('workflows.inspector.moveEarlier')}
+              <ArrowUpIcon />
+              {t('workflows.inspector.moveEarlier')}
             </Button>
           )}
           {onMoveLater && (
             <Button variant="secondary" onPress={onMoveLater}>
-              ↓ {t('workflows.inspector.moveLater')}
+              <ArrowDownIcon />
+              {t('workflows.inspector.moveLater')}
             </Button>
           )}
           {onRemove && (
-            <Button variant="danger" onPress={onRemove}>
+            <Button
+              variant="ghost"
+              onPress={onRemove}
+              className="ml-auto !text-danger"
+            >
+              <TrashIcon />
               {t('workflows.inspector.remove')}
             </Button>
           )}
@@ -204,7 +212,7 @@ function ServiceNodeForm({
         />
       )}
       {entry && (
-        <section className="flex flex-col gap-4">
+        <section className="flex flex-col gap-4 border-t border-border/20 pt-5">
           <h3 className="text-sm font-semibold">
             {t('workflows.inspector.settings')}
           </h3>

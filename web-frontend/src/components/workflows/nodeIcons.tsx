@@ -1,25 +1,8 @@
 import type { ReactNode } from 'react';
 import type { ServiceDefinition } from '../../services';
 import { ServiceIcon } from '../ServiceIcon';
+import { Icon, PlusIcon } from '../ui/icons';
 import type { WorkflowNode } from '../../workflows';
-
-/** A 24×24 stroke icon, drawn in `currentColor`. */
-function Icon({ children }: { children: ReactNode }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="size-4"
-    >
-      {children}
-    </svg>
-  );
-}
 
 const BranchIcon = () => (
   <Icon>
@@ -42,13 +25,6 @@ const BoxIcon = () => (
     <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
     <path d="m3.3 7 8.7 5 8.7-5" />
     <path d="M12 22V12" />
-  </Icon>
-);
-
-const PlusIcon = () => (
-  <Icon>
-    <path d="M5 12h14" />
-    <path d="M12 5v14" />
   </Icon>
 );
 
@@ -100,7 +76,7 @@ export function NodeTile({
 }) {
   if (node.type === 'condition') {
     return (
-      <Tile color="var(--flow-condition)">
+      <Tile color="var(--flow-edge)">
         <BranchIcon />
       </Tile>
     );
