@@ -39,7 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.unit.dp
 
-import com.area.workflows.PauseButton
+import com.area.workflows.WorkflowCard
 
 @Composable
 fun HomePage() {
@@ -162,5 +162,6 @@ fun WorkflowSearchBar() {
 fun WorkflowCardsList()
 {
     LazyColumn {
+        item {WorkflowCard()}
     }
 }
