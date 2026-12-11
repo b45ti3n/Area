@@ -17,6 +17,7 @@
     "dev:api": "nest start api --watch",
     "dev:worker": "nest start worker --watch",
     "lint": "oxlint --type-aware apps/ libs/",
+    "typecheck": "tsc -b --noEmit",
     "format": "prettier --write \"apps/**/*.ts\" \"libs/**/*.ts\"",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",
