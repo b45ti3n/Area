@@ -7,7 +7,13 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiNoContentResponse,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { hours } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { REFRESH_COOKIE, REFRESH_COOKIE_OPTIONS } from './auth.constants.js';
@@ -24,6 +30,8 @@ import {
 import { AuthService, type SignedIn } from './auth.service.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { RateLimited } from '../../common/decorators/rate-limited.decorator.js';
+import { ApiProblem } from '../../common/decorators/api-problem.decorator.js';
+import { registeredSchema, signedInSchema } from './dto/auth.responses.js';
 
 interface LoginResponse {
   accessToken: string;
@@ -47,8 +55,12 @@ export class AuthController {
     description:
       'Always 202, even when the email is taken (that address gets a different email instead).',
   })
-  @ApiResponse({ status: 202, description: 'Done. Body: `{}`' })
-  @ApiResponse({ status: 422, description: '`validation_failed`' })
+  @ApiResponse({
+    status: 202,
+    description: 'Done',
+    standardSchema: registeredSchema,
+  })
+  @ApiProblem(422, '`validation_failed`')
   async register(
     @Body({ schema: registerSchema }) body: RegisterInput,
   ): Promise<object> {
@@ -59,11 +71,9 @@ export class AuthController {
   @Post('verify-email')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Confirm the email with the emailed token' })
-  @ApiResponse({ status: 204, description: 'Email confirmed' })
-  @ApiResponse({
-    status: 400,
-    description: '`invalid_token`: unknown, used or expired token',
-  })
+  @ApiNoContentResponse({ description: 'Email confirmed' })
+  @ApiProblem(400, '`invalid_token`: unknown, used or expired token')
+  @ApiProblem(422, '`validation_failed`')
   async verifyEmail(
     @Body({ schema: verifyEmailSchema }) body: VerifyEmailInput,
   ): Promise<void> {
@@ -78,9 +88,14 @@ export class AuthController {
     description:
       'The refresh token is in the body for `mobile`, in the `area_refresh` cookie for `web`.',
   })
-  @ApiResponse({ status: 200, description: 'Signed in' })
-  @ApiResponse({ status: 401, description: '`invalid_credentials`' })
-  @ApiResponse({ status: 403, description: '`email_not_verified`' })
+  @ApiResponse({
+    status: 200,
+    description: 'Signed in',
+    standardSchema: signedInSchema,
+  })
+  @ApiProblem(401, '`invalid_credentials`')
+  @ApiProblem(403, '`email_not_verified`')
+  @ApiProblem(422, '`validation_failed`')
   async login(
     @Body({ schema: loginSchema }) body: LoginInput,
     @Res({ passthrough: true }) response: Response,
@@ -95,11 +110,18 @@ export class AuthController {
     description:
       'Web: no body, the `area_refresh` cookie. Mobile: `{ "refreshToken": "…" }`. The answer is the one of `/auth/login`.',
   })
-  @ApiResponse({ status: 200, description: 'New tokens' })
+  // Web clients send no body: the token is in the cookie.
+  @ApiBody({ required: false })
   @ApiResponse({
-    status: 401,
-    description: '`invalid_refresh_token`: unknown, expired, revoked or reused',
+    status: 200,
+    description: 'New tokens',
+    standardSchema: signedInSchema,
   })
+  @ApiProblem(
+    401,
+    '`invalid_refresh_token`: unknown, expired, revoked or reused',
+  )
+  @ApiProblem(422, '`validation_failed`')
   async refresh(
     @Body({ schema: refreshTokenSchema }) body: RefreshTokenInput,
     @Req() request: Request,
@@ -118,7 +140,9 @@ export class AuthController {
     description:
       'Same input as `/auth/refresh`. Always 204, even if the token was already invalid.',
   })
-  @ApiResponse({ status: 204, description: 'Signed out' })
+  @ApiBody({ required: false })
+  @ApiNoContentResponse({ description: 'Signed out' })
+  @ApiProblem(422, '`validation_failed`')
   async logout(
     @Body({ schema: refreshTokenSchema }) body: RefreshTokenInput,
     @Req() request: Request,

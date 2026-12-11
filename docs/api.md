@@ -3,11 +3,11 @@
 | | |
 |---|---|
 | Milestone | Plan |
-| Status | Draft, to be turned into `@nestjs/swagger` DTOs |
-| Last updated | 2026-12-07 |
+| Status | Draft. Built routes are described in [`server/openapi.json`](../server/openapi.json), generated from the code |
+| Last updated | 2026-12-11 |
 | Related | [Data model](data-model.md), [Back-end technology selection](backend_technology_selection.md) |
 
-This document is the contract between the server and the two clients. It lists every route, what it takes, what it returns and how it fails. The OpenAPI description served by the server must match it; when they disagree, a test fails and one of them is fixed.
+This document is the contract between the server and the two clients. It lists every route, what it takes, what it returns and how it fails. The OpenAPI description served by the server (`/api/docs-json`, committed as `server/openapi.json`) must match it; when they disagree, one of them is fixed. Two tests hold the server to that description: `apps/api/src/openapi.spec.ts` fails when `server/openapi.json` is not the one the code generates (`pnpm openapi:generate` rewrites it), and the contract tests (`apps/api/test/*-contract.e2e-spec.ts`) fail when a response doesn't match it.
 
 Sequence diagrams of the sign-in and service connection flows: [AREA sign-in flows](https://claude.ai/artifact/MQrghkymH3tGMfQ2XQAwoZ).
 

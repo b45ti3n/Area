@@ -6,13 +6,15 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { ApiProblem } from '../../common/decorators/api-problem.decorator.js';
+import { runDetailSchema, runsPageSchema } from './dto/runs.responses.js';
 import type { AuthenticatedUser } from '../../common/interfaces/authenticated-request.interface.js';
 import { type ListRunsQuery, listRunsSchema } from './dto/list-runs.dto.js';
 import { type RunDetail, type RunsPage, RunsService } from './runs.service.js';
 
 @ApiTags('runs')
 @ApiBearerAuth()
-@ApiResponse({ status: 401, description: '`unauthenticated`' })
+@ApiProblem(401, '`unauthenticated`')
 @Controller('runs')
 export class RunsController {
   constructor(private readonly runs: RunsService) {}
@@ -21,8 +23,12 @@ export class RunsController {
   @ApiOperation({
     summary: "The user's runs, newest first, one page at a time",
   })
-  @ApiResponse({ status: 200, description: '`{ items, nextCursor }`' })
-  @ApiResponse({ status: 422, description: '`validation_failed`' })
+  @ApiResponse({
+    status: 200,
+    description: 'A page of runs',
+    standardSchema: runsPageSchema,
+  })
+  @ApiProblem(422, '`validation_failed`, an unknown `cursor` included')
   list(
     @CurrentUser() user: AuthenticatedUser,
     @Query({ schema: listRunsSchema }) query: ListRunsQuery,
@@ -32,8 +38,12 @@ export class RunsController {
 
   @Get(':runId')
   @ApiOperation({ summary: 'One run, with the result of each node' })
-  @ApiResponse({ status: 200, description: 'The run and its nodes' })
-  @ApiResponse({ status: 404, description: '`not_found`' })
+  @ApiResponse({
+    status: 200,
+    description: 'The run and its nodes',
+    standardSchema: runDetailSchema,
+  })
+  @ApiProblem(404, '`not_found`')
   get(
     @CurrentUser() user: AuthenticatedUser,
     @Param('runId') runId: string,
