@@ -48,7 +48,7 @@ import {
   validWorkflowSchema,
   workflowSchema,
   workflowSummariesSchema,
-} from './workflows.responses.js';
+} from './dto/workflows.responses.js';
 
 @ApiTags('workflows')
 @ApiBearerAuth()

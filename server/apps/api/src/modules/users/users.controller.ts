@@ -9,7 +9,7 @@ import type { AuthenticatedUser } from '../../common/interfaces/authenticated-re
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { ApiError } from '../../common/errors/api-error.js';
 import { ApiProblem } from '../../common/decorators/api-problem.decorator.js';
-import { userProfileSchema } from './users.responses.js';
+import { userProfileSchema } from './dto/users.responses.js';
 import { type UserProfile, UsersRepository } from './users.repository.js';
 
 @ApiTags('users')

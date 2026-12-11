@@ -31,7 +31,7 @@ import { AuthService, type SignedIn } from './auth.service.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { RateLimited } from '../../common/decorators/rate-limited.decorator.js';
 import { ApiProblem } from '../../common/decorators/api-problem.decorator.js';
-import { registeredSchema, signedInSchema } from './auth.responses.js';
+import { registeredSchema, signedInSchema } from './dto/auth.responses.js';
 
 interface LoginResponse {
   accessToken: string;

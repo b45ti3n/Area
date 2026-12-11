@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dateTimeSchema } from '../../common/schemas/date-time.js';
+import { dateTimeSchema } from '../../../common/schemas/date-time.js';
 
 /** Answer of `GET /users/me`. */
 export const userProfileSchema = z

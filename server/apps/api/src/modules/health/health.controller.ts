@@ -1,7 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator.js';
-import { healthSchema } from './health.responses.js';
+import { healthSchema } from './dto/health.responses.js';
 
 /** Paths in full: health checks are outside `/api/v1` (see `configureApp`). */
 export const HEALTH_PATHS = { live: 'api/health/live' } as const;

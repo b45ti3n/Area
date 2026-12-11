@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { dateTimeSchema } from '../../common/schemas/date-time.js';
-import { runStatusSchema } from '../runs/runs.responses.js';
+import { dateTimeSchema } from '../../../common/schemas/date-time.js';
+import { runStatusSchema } from '../../runs/dto/runs.responses.js';
 
 const blockedBy = z
   .array(z.string())

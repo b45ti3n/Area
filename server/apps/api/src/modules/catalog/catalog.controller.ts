@@ -1,7 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator.js';
-import { catalogSchema } from './catalog.responses.js';
+import { catalogSchema } from './dto/catalog.responses.js';
 import { CatalogService } from './catalog.service.js';
 import type { Catalog } from './catalog.types.js';
 

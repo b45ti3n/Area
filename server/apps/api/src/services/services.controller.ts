@@ -25,7 +25,7 @@ import { ApiProblem } from '../common/decorators/api-problem.decorator.js';
 import {
   authorizationSchema,
   userServicesSchema,
-} from './services.responses.js';
+} from './dto/services.responses.js';
 import {
   type AuthorizeInput,
   authorizeSchema,

@@ -7,7 +7,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { ApiProblem } from '../../common/decorators/api-problem.decorator.js';
-import { runDetailSchema, runsPageSchema } from './runs.responses.js';
+import { runDetailSchema, runsPageSchema } from './dto/runs.responses.js';
 import type { AuthenticatedUser } from '../../common/interfaces/authenticated-request.interface.js';
 import { type ListRunsQuery, listRunsSchema } from './dto/list-runs.dto.js';
 import { type RunDetail, type RunsPage, RunsService } from './runs.service.js';
