@@ -1,4 +1,5 @@
 import {
+  applyDecorators,
   Body,
   Controller,
   Delete,
@@ -12,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiNoContentResponse,
   ApiOperation,
   ApiResponse,
   ApiTags,
@@ -19,6 +21,11 @@ import {
 import type { AuthenticatedUser } from '../common/interfaces/authenticated-request.interface.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { Public } from '../common/decorators/public.decorator.js';
+import { ApiProblem } from '../common/decorators/api-problem.decorator.js';
+import {
+  authorizationSchema,
+  userServicesSchema,
+} from './services.responses.js';
 import {
   type AuthorizeInput,
   authorizeSchema,
@@ -27,20 +34,25 @@ import {
 } from './services.schemas.js';
 import { ServicesService, type UserServiceState } from './services.service.js';
 
+/** On every route but the callback, which the provider calls without a token. */
+function SignedIn() {
+  return applyDecorators(ApiBearerAuth(), ApiProblem(401, '`unauthenticated`'));
+}
+
 @ApiTags('services')
-@ApiBearerAuth()
-@ApiResponse({ status: 401, description: '`unauthenticated`' })
 @Controller('services')
 export class ServicesController {
   constructor(private readonly services: ServicesService) {}
 
   @Get()
+  @SignedIn()
   @ApiOperation({
     summary: 'Subscription and connection state of every service',
   })
   @ApiResponse({
     status: 200,
     description: 'Every service of the catalogue, in its order',
+    standardSchema: userServicesSchema,
   })
   list(@CurrentUser() user: AuthenticatedUser): Promise<UserServiceState[]> {
     return this.services.list(user.id);
@@ -48,13 +60,16 @@ export class ServicesController {
 
   @Post(':serviceId/connection/authorize')
   @HttpCode(HttpStatus.OK)
+  @SignedIn()
   @ApiOperation({ summary: 'Start connecting a service with OAuth2' })
-  @ApiResponse({ status: 200, description: 'URL of the consent page to open' })
-  @ApiResponse({ status: 404, description: '`not_found`: unknown service' })
   @ApiResponse({
-    status: 409,
-    description: '`no_auth_needed`: the service needs no connection',
+    status: 200,
+    description: 'URL of the consent page to open',
+    standardSchema: authorizationSchema,
   })
+  @ApiProblem(404, '`not_found`: unknown service')
+  @ApiProblem(409, '`no_auth_needed`: the service needs no connection')
+  @ApiProblem(422, '`validation_failed`')
   async authorize(
     @CurrentUser() user: AuthenticatedUser,
     @Param('serviceId') serviceId: string,
@@ -77,7 +92,14 @@ export class ServicesController {
   })
   @ApiResponse({
     status: 302,
-    description: 'To the services page of the client',
+    description:
+      'Always, even on error: to the services page of the client, with `status=connected` or `error=<code>`',
+    headers: {
+      Location: {
+        description: 'The client page to go back to',
+        schema: { type: 'string' },
+      },
+    },
   })
   async callback(
     @Param('serviceId') serviceId: string,
@@ -88,12 +110,10 @@ export class ServicesController {
 
   @Delete(':serviceId/connection')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @SignedIn()
   @ApiOperation({ summary: 'Disconnect and revoke at the provider' })
-  @ApiResponse({ status: 204, description: 'Disconnected' })
-  @ApiResponse({
-    status: 404,
-    description: '`not_found`: unknown service, or not connected',
-  })
+  @ApiNoContentResponse({ description: 'Disconnected' })
+  @ApiProblem(404, '`not_found`: unknown service, or not connected')
   async disconnect(
     @CurrentUser() user: AuthenticatedUser,
     @Param('serviceId') serviceId: string,
