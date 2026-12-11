@@ -76,6 +76,15 @@ A poller that throws rolls the transaction back and is logged; the workflow is p
 
 The cursor starts afresh (the row is deleted) when the trigger changes (`PUT`) and when the workflow is disabled (`PATCH`). So a workflow enabled again doesn't fire for what happened while it was off.
 
+### What survives a restart
+
+Nothing about polling lives in the worker's memory: the cursor and `last_polled_at` are in `hook_state`, and the events already seen are in `hook_events`. A worker that stops and starts again, or another worker that takes over, reads them back and goes on from the saved cursor:
+
+- an event already turned into a run is not run again, because its key is already in `hook_events`;
+- the next event fires when it is due according to the saved cursor, not counted from when the worker started.
+
+The cursor, the new events and their runs are saved in the same transaction: a worker that stops in the middle of a poll leaves the previous state untouched, and the next poll does that round again. Even with an outdated cursor (two workers, a replayed round), `hook_events` stops the duplicates.
+
 The Actions and their cursors are described in [connectors.md](connectors.md#timer).
 
 ## Stopping
@@ -112,6 +121,7 @@ Once an hour, the worker deletes:
 - `libs/engine`: the engine and the condition operators, without database or network.
 - `libs/connectors`: each connector, with `fetch` replaced.
 - `apps/worker/test/*.e2e-spec.ts`: the queue, the executor, the poller and the sweeper on the test database (`pnpm test:e2e`), with the real connectors and `fetch` replaced.
+  `triggers.e2e-spec.ts` covers the scheduling and the deduplication: one run per due event, no run twice for the same event (even with an old cursor), a worker restarted in the middle that picks up where it left off, a workflow locked by another worker, disabled workflows, a failing poller.
 
 ## Not covered yet
 

@@ -112,3 +112,58 @@
     @apply bg-canvas font-sans text-text antialiased;
   }
 }
+
+/* Workflow canvas (React Flow), drawn with the app's tokens in both themes. */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-background-pattern-color: color-mix(
+    in srgb,
+    var(--on-canvas) 30%,
+    transparent
+  );
+  --xy-edge-stroke: var(--accent);
+  --xy-edge-stroke-width: 2.5;
+  --xy-edge-stroke-selected: var(--on-canvas);
+  --xy-connectionline-stroke: var(--on-canvas);
+  --xy-connectionline-stroke-width: 2.5;
+  --xy-node-background-color: transparent;
+  --xy-node-border: none;
+  --xy-node-boxshadow-selected: none;
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--subtle);
+  --xy-controls-button-color: var(--text);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: var(--border);
+  --xy-selection-background-color: color-mix(
+    in srgb,
+    var(--on-canvas) 12%,
+    transparent
+  );
+  --xy-selection-border: 1px dashed var(--on-canvas);
+  --xy-attribution-background-color: transparent;
+  --xy-handle-background-color: var(--accent);
+  --xy-handle-border-color: var(--canvas);
+}
+
+.react-flow__attribution a {
+  color: var(--on-canvas-muted);
+}
+
+.react-flow__node:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 6px;
+  border-radius: 0.75rem;
+}
+
+.react-flow__edge.branch-then:not(.selected) .react-flow__edge-path {
+  stroke: var(--success);
+}
+
+.react-flow__edge.branch-else:not(.selected) .react-flow__edge-path {
+  stroke: var(--danger);
+}
+
+.react-flow__handle.connectingto,
+.react-flow__handle.valid {
+  filter: drop-shadow(0 0 4px var(--on-canvas));
+}

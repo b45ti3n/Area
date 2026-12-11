@@ -85,4 +85,27 @@ describe('session', () => {
     expect(service.exchangeCode).toHaveBeenCalledWith('one-time');
     expect(session.isAuthenticated()).toBe(true);
   });
+
+  it('keeps the access token across the redirect to a provider, once', async () => {
+    const storage = new Map<string, string>();
+    const fakeStorage = {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => void storage.set(key, value),
+      removeItem: (key: string) => void storage.delete(key),
+    } as Storage;
+    const before = createSession(createFakeAuthService(), fakeStorage);
+    await before.login('ada@example.com', 'correct horse battery');
+    before.keepForRedirect();
+
+    const service = createFakeAuthService();
+    const after = createSession(service, fakeStorage);
+    expect(await after.restore()).toBe(true);
+    expect(after.getAccessToken()).toBe('access-1');
+    expect(service.refresh).not.toHaveBeenCalled();
+    expect(storage.size).toBe(0);
+
+    const later = createSession(service, fakeStorage);
+    await later.restore();
+    expect(service.refresh).toHaveBeenCalledOnce();
+  });
 });

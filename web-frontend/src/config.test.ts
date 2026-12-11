@@ -4,14 +4,20 @@ import { resolveApiBaseUrl } from './config';
 const origin = 'https://hooked.example';
 
 describe('resolveApiBaseUrl', () => {
-  it('falls back to /api/v1 on the same origin when the variable is unset', () => {
+  it('falls back to the local API when the variable is unset', () => {
     expect(resolveApiBaseUrl(undefined, origin)).toBe(
-      'https://hooked.example/api/v1',
+      'http://localhost:8080/api/v1',
     );
   });
 
   it('falls back to the default when the variable is blank', () => {
     expect(resolveApiBaseUrl('   ', origin)).toBe(
+      'http://localhost:8080/api/v1',
+    );
+  });
+
+  it('resolves a path against the origin', () => {
+    expect(resolveApiBaseUrl('/api/v1', origin)).toBe(
       'https://hooked.example/api/v1',
     );
   });
