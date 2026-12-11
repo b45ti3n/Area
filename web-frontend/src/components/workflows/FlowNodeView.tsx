@@ -27,9 +27,15 @@ const handleClass =
   '!size-2.5 !min-w-0 !rounded-full !border-2 !border-flow-node !bg-flow-handle transition-transform hover:!scale-150 hover:!bg-flow-edge';
 
 /** Size of the hook lying on its side, in px: the eye on the left, the bend on the right. */
-const HOOK = { width: 40, height: 25 };
+const HOOK = { width: 32, height: 20 };
 /** How far the bend of the hook reaches over the left edge of the node. */
-const HOOK_OVERLAP = 8;
+const HOOK_OVERLAP = 6;
+/**
+ * How far into the hook's chain the incoming line ends. React Flow ends it at
+ * the left edge of the handle, so the box starts this far inside the drawing:
+ * the line runs under the first link instead of stopping at its edge.
+ */
+const HOOK_JOIN = 3;
 
 /**
  * The hook other nodes link into, on the left of every node but the trigger.
@@ -46,7 +52,7 @@ function HookHandle() {
       className={`hook-handle !min-w-0 !rounded-none !border-0 !bg-transparent ${linked ? 'text-flow-edge' : 'text-flow-muted'}`}
       style={{
         top: HEADER_CENTER,
-        left: HOOK_OVERLAP - HOOK.width,
+        left: HOOK_OVERLAP + HOOK_JOIN - HOOK.width,
         width: HOOK.width,
         height: HOOK.height,
         transform: 'translateY(-50%)',
@@ -54,7 +60,10 @@ function HookHandle() {
         ['--hook-line' as string]: 'currentColor',
       }}
     >
-      <HookIcon className="pointer-events-none absolute top-1/2 left-1/2 h-10 w-auto -translate-x-1/2 -translate-y-1/2 -rotate-90" />
+      <HookIcon
+        className="pointer-events-none absolute top-1/2 h-8 w-auto -translate-x-1/2 -translate-y-1/2 -rotate-90"
+        style={{ left: `calc(50% - ${HOOK_JOIN}px)` }}
+      />
     </Handle>
   );
 }
