@@ -447,7 +447,7 @@ The machine-readable description of what the server offers. The clients build th
       "id": "gmail",
       "name": "Gmail",
       "description": "Google's email service.",
-      "icon": { "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" …>…</svg>", "color": "#f472b6" },
+      "icon": { "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"52 42 88 66\">…</svg>", "color": "#ea4335" },
       "auth": { "type": "oauth2", "provider": "google" },
       "actions": [
         {
