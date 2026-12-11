@@ -13,6 +13,7 @@ import { SchemaValidationPipe } from './common/pipes/schema-validation.pipe.js';
 import { type Env, validateEnv } from './config/env.validation.js';
 import { AppMailModule } from './modules/mail/mail.module.js';
 import { UsersModule } from './modules/users/users.module.js';
+import { RunsModule } from './modules/runs/runs.module.js';
 import { WorkflowsModule } from './modules/workflows/workflows.module.js';
 import { ServicesModule } from './services/services.module.js';
 
@@ -39,6 +40,7 @@ import { ServicesModule } from './services/services.module.js';
     CatalogModule,
     HealthModule,
     WorkflowsModule,
+    RunsModule,
     ServicesModule,
   ],
   providers: [

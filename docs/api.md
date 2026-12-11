@@ -904,9 +904,14 @@ Paginated, newest first. Query parameters: `workflowId` (one workflow, or all wh
 
 `status` is `pending`, `running`, `succeeded` or `failed`. `error` is `null` unless the run failed.
 
+- Only the runs of the caller's workflows are listed: a run is matched to its owner through its workflow.
+- `limit` is 1 to 100 (default 20). Pages are ordered by `queuedAt`, then `id`, so a run queued while the user scrolls never shows twice. `nextCursor` is `null` on the last page.
+- A `cursor` that wasn't returned by this route answers `422 validation_failed`, like any invalid parameter.
+- `test` is always `false` until `POST /workflows/{id}/test` exists.
+
 ### `GET /runs/{runId}`
 
-The run, with the trigger payload and the result of each node in execution order:
+The run, with the same fields as in the list, the trigger payload and the result of each node in execution order. A run that doesn't exist, or that belongs to another user, answers `404 not_found`:
 
 ```json
 {

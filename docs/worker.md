@@ -125,7 +125,7 @@ Once an hour, the worker deletes:
 
 ## Not covered yet
 
-- `POST /workflows/{id}/test` and the `/runs` routes ([api.md, section 9](api.md#9-runs)).
+- `POST /workflows/{id}/test`. The API reads the runs the worker writes with `GET /runs` and `GET /runs/{runId}` ([api.md, section 9](api.md#9-runs)).
 - Actions detected by webhooks.
 - Retries: a failed run stays `failed`.
 - Skipping blocked workflows: an enabled workflow whose service is not connected (`blockedBy`) still polls its trigger, and its runs fail at the node of that service.
