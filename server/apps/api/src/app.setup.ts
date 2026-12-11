@@ -1,6 +1,17 @@
 import type { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from './config/env.validation.js';
 
 /** What the app needs besides its modules. Shared by `main.ts` and the e2e tests. */
 export function configureApp(app: INestApplication): void {
   app.setGlobalPrefix('api/v1');
+
+  // The web client runs on another origin (WEB_URL) and sends the refresh cookie
+  // (`credentials: 'include'`). Only that origin is allowed: for any other, the
+  // response has no Access-Control-Allow-Origin and the browser blocks it.
+  // The mobile client isn't a browser, so CORS doesn't apply to it.
+  const webUrl = app
+    .get(ConfigService<Env, true>)
+    .get('WEB_URL', { infer: true });
+  app.enableCors({ origin: [webUrl], credentials: true });
 }

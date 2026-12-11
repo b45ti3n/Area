@@ -131,7 +131,7 @@ Only the key columns are shown. The full definitions are in the Drizzle schema (
 
 ## Changing the schema
 
-The schema is written in TypeScript with Drizzle ORM, one file per story, in `server/libs/database/src/schema/` (`auth.ts`, `connections.ts`, `workflows.ts`, `runs.ts`). drizzle-kit turns it into SQL migrations in `server/drizzle/`. The configuration is in `server/drizzle.config.ts` and reads `DATABASE_URL` from `server/.env`.
+The schema is written in TypeScript with Drizzle ORM, one file per story, in `server/libs/database/src/schema/` (`auth.ts`, `connections.ts`, `workflows.ts`, `runs.ts`). drizzle-kit turns it into SQL migrations in `server/drizzle/`. The configuration is in `server/drizzle.config.ts` and reads `DATABASE_URL` from the root `.env`.
 
 Commands, from `server/`:
 
@@ -159,4 +159,5 @@ Rules:
 - No email confirmation at registration.
 - No history of workflow versions: editing a workflow replaces its definition.
 - No automatic retry: a failed run stays `failed`.
+- A run executes the workflow's definition as it is when the worker takes the run, not when it was queued: an edit in between applies to it.
 - One connection per service and per user.

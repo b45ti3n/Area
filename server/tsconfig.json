@@ -35,11 +35,29 @@
       "@app/database/*": [
         "./libs/database/src/*"
       ],
+      "@app/engine": [
+        "./libs/engine/src/index.ts"
+      ],
+      "@app/engine/*": [
+        "./libs/engine/src/*"
+      ],
+      "@app/oauth": [
+        "./libs/oauth/src/index.ts"
+      ],
+      "@app/oauth/*": [
+        "./libs/oauth/src/*"
+      ],
       "@app/shared": [
         "./libs/shared/src/index.ts"
       ],
       "@app/shared/*": [
         "./libs/shared/src/*"
+      ],
+      "@app/templating": [
+        "./libs/templating/src/index.ts"
+      ],
+      "@app/templating/*": [
+        "./libs/templating/src/*"
       ]
     }
   },

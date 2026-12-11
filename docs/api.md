@@ -15,19 +15,18 @@ Sequence diagrams of the sign-in and service connection flows: [AREA sign-in flo
 
 ### Base URL
 
-The web client and the API are served from the same origin, behind one reverse proxy:
+The web client and the API are served from two origins: the web client at `WEB_URL` (`http://localhost:8081` by default), the API at its own address (`http://localhost:8080` by default, `API_PORT`). On the API:
 
 | Path | What |
 |---|---|
-| `/` | Web client |
 | `/api/v1/...` | API, version 1 |
 | `/api/docs` | Browsable documentation (Swagger UI) |
 | `/api/docs-json` | OpenAPI description |
 | `/api/health/...` | Health checks (not versioned) |
 
-The mobile client calls `<server address>/api/v1/...`, where the server address is set by the user.
+The web client calls the API with `credentials: 'include'`, so the API answers CORS requests from `WEB_URL` only, with `Access-Control-Allow-Credentials: true`; any other origin gets no `Access-Control-Allow-Origin` and the browser blocks the response. The two origins must stay on the same site (same registrable domain, the port doesn't count), otherwise the browser doesn't send the `SameSite=Strict` refresh cookie.
 
-Same origin means no CORS, and the web refresh cookie can be `SameSite=Strict`.
+The mobile client calls `<server address>/api/v1/...`, where the server address is set by the user. CORS doesn't apply to it.
 
 ### Format
 
@@ -133,13 +132,13 @@ Routes under `/auth` that take an email or a password are limited per IP and per
 | GET | `/auth/oidc/{provider}/callback` | Public | ✓ | Provider redirect, for sign-in and linking |
 | POST | `/auth/oidc/exchange` | Public | ✓ | Swap the one-time code for tokens |
 | **Signed-in user** | | | | |
-| GET | `/me` | Bearer | ✓ | Profile |
-| PATCH | `/me` | Bearer | | Change the language |
-| PUT | `/me/password` | Bearer | | Set or change the password |
-| POST | `/me/identities/{provider}/authorize` | Bearer | | Link a sign-in provider to this account |
-| DELETE | `/me/identities/{identityId}` | Bearer | | Unlink a sign-in provider |
-| GET | `/me/export` | Bearer | | Download all personal data (SEC-GDPR) |
-| DELETE | `/me` | Bearer | | Delete the account (SEC-GDPR) |
+| GET | `/users/me` | Bearer | ✓ | Profile |
+| PATCH | `/users/me` | Bearer | | Change the language |
+| PUT | `/users/me/password` | Bearer | | Set or change the password |
+| POST | `/users/me/identities/{provider}/authorize` | Bearer | | Link a sign-in provider to this account |
+| DELETE | `/users/me/identities/{identityId}` | Bearer | | Unlink a sign-in provider |
+| GET | `/users/me/export` | Bearer | | Download all personal data (SEC-GDPR) |
+| DELETE | `/users/me` | Bearer | | Delete the account (SEC-GDPR) |
 | **Catalogue** | | | | |
 | GET | `/catalog` | Public | ✓ | Services, Actions, REActions and condition operators |
 | **Services of the user** | | | | |
@@ -344,7 +343,7 @@ Tokens never travel in the redirect URL: URLs are kept in browser history, in lo
 
 ## 5. Signed-in user
 
-### `GET /me`
+### `GET /users/me`
 
 ```json
 {
@@ -360,7 +359,7 @@ Tokens never travel in the redirect URL: URLs are kept in browser history, in lo
 }
 ```
 
-### `PATCH /me`
+### `PATCH /users/me`
 
 ```json
 { "locale": "en" }
@@ -368,7 +367,7 @@ Tokens never travel in the redirect URL: URLs are kept in browser history, in lo
 
 Returns the updated profile. `422` if the locale is not supported.
 
-### `PUT /me/password`
+### `PUT /users/me/password`
 
 ```json
 { "currentPassword": "…", "newPassword": "…" }
@@ -383,7 +382,7 @@ Returns the updated profile. `422` if the locale is not supported.
 | 401 | `invalid_credentials` | Wrong current password |
 | 422 | `validation_failed` | Password too short or too long, or `currentPassword` missing |
 
-### `POST /me/identities/{provider}/authorize`
+### `POST /users/me/identities/{provider}/authorize`
 
 ```json
 { "client": "web" }
@@ -393,7 +392,7 @@ Same as `/auth/oidc/{provider}/authorize`, with `purpose='link'` and the current
 
 `409 identity_already_linked` if the user already has an identity at this provider.
 
-### `DELETE /me/identities/{identityId}`
+### `DELETE /users/me/identities/{identityId}`
 
 | Status | `code` | When |
 |---|---|---|
@@ -401,11 +400,11 @@ Same as `/auth/oidc/{provider}/authorize`, with `purpose='link'` and the current
 | 404 | `not_found` | Not one of the user's identities |
 | 409 | `last_sign_in_method` | The user has no password and no other identity: they could not sign in any more |
 
-### `GET /me/export` (SEC-GDPR)
+### `GET /users/me/export` (SEC-GDPR)
 
 Returns a JSON file (`Content-Disposition: attachment; filename="area-export.json"`) with the profile, identities, subscriptions, connections (service, account label, status, dates; **never tokens**), workflows and runs. Limited to a few exports per hour.
 
-### `DELETE /me` (SEC-GDPR)
+### `DELETE /users/me` (SEC-GDPR)
 
 ```json
 { "currentPassword": "…" }
@@ -522,7 +521,7 @@ A **subscription** means "I use this service in AREA" (`subscriptions`). A **con
 
 ### `GET /services`
 
-The user's state for **every** service of the catalogue. The clients join it with `/catalog` by `id`.
+The user's state for **every** service of the catalogue, in the catalogue's order. The clients join it with `/catalog` by `id`.
 
 ```json
 [
@@ -535,7 +534,8 @@ The user's state for **every** service of the catalogue. The clients join it wit
       "connectedAt": "2026-12-07T13:30:00Z"
     }
   },
-  { "id": "timer", "subscribed": false, "connection": null }
+  { "id": "timer", "subscribed": false, "connection": null },
+  { "id": "discord", "subscribed": false, "connection": null }
 ]
 ```
 
@@ -608,11 +608,11 @@ Error codes in the redirect: `access_denied`, `flow_expired`, `missing_scopes`, 
 
 ### `DELETE /services/{serviceId}/connection`
 
-Revokes the token at the provider when it offers a revocation endpoint, then deletes the connection. The subscription stays, with no connection.
+Deletes the connection, then revokes the token at the provider when it offers a revocation endpoint. Revoking is best effort: when the provider fails, the user is still disconnected (AREA no longer has the tokens). The subscription stays, with no connection.
 
 Always allowed, even if workflows use the service: a user who wants to cut AREA's access must be able to. Those workflows stay enabled but are **blocked** (see `blockedBy`, [section 8](#8-workflows)) until the service is connected again.
 
-`204`, or `404` if there was no connection.
+`204`, or `404` if there was no connection, or the service is unknown or needs none.
 
 ### `GET /services/{serviceId}/options/{optionsId}`
 
@@ -721,6 +721,15 @@ Decisions taken here:
 - **50 nodes is a safety limit, not a structural one.** The format itself has no maximum, so the four-reaction demo and longer chains are both valid.
 - **Templates only replace data.** `{{ … }}` holds a node id and a key path, nothing else: no expressions, no filters, no code. Anything else between braces is `invalid_template`.
 - **A template passes any `format`.** Its value is only known at run time, so `"to": "{{ trigger.from }}"` is valid where `params` expects an email. Its type and its reference are still checked: a template only fits where the schema expects a string.
+- **At run time, a template becomes text** (`@app/templating`, in `server/libs/templating/`). The engine replaces each `{{ node.key.path }}` in the node's `params` with the value found in the run: the trigger's payload under `trigger`, each earlier node's outputs under its id. The path goes into objects and arrays (`{{ trigger.attachments.0.name }}`). Strings stay as they are, numbers and booleans become their text (`42`, `true`), objects and arrays become JSON. Types are never kept, even when the template is the whole string. Keys and values without a template are kept as they are.
+- **A missing value fails the node.** A value is missing when its node has no outputs in the run, a key on the path is absent, or the value is `null`. An empty string `""` is a value. Rendering then fails, the node is `failed` and the run stops, as when a REAction fails. The error lists every missing value of the node, in the order they appear in `params`, with where each one is: `Missing values for {{ trigger.subject }} in name, {{ trigger.cc }} in embeds.0.title`. It never shows a value. Only a value's own keys are followed, so `{{ trigger.constructor }}` is missing, not code.
+- **A condition operand keeps its type when it is one template.** `"{{ trigger.count }}"` is the number `42`; any other string (`"n={{ trigger.count }}"`) is rendered as text, as params are; numbers and booleans written in the definition stay as they are. Then:
+  - `equals` and `not_equals` compare strictly: `42` is not `"42"`. Objects and arrays are compared by value.
+  - `contains`, `not_contains` and `starts_with` compare text, case included; a number becomes its text.
+  - `greater_than` and `less_than` need two finite numbers (a numeric string such as `"7.5"` counts). Anything else fails the node: `"abc" is not a number`.
+  - `is_empty` is true for a missing value, `""`, `[]` and `{}`; `is_not_empty` is its opposite. This is the way to test a missing value.
+- **A missing operand fails the condition**, for every operator but `is_empty` and `is_not_empty`, as a missing value fails a REAction: `Missing value for {{ trigger.subject }}`. A missing value is never silently false.
+- **A run follows the condition's branch.** The nodes of the other branch are `skipped`; an empty branch ends the run, which `succeeded`. The condition's `input` in the run is its resolved operands, its `output` is `{ result }`.
 - **The shape comes first.** A definition that doesn't have the format above (a missing field, a wrong type, an unknown field outside `ui`, an unknown node `type`) also gives `workflow_invalid`, with the codes of `validation_failed` (`required`, `invalid_type`, `unknown_field`, `invalid_value`). The rules only run once the shape is right.
 - **A rule that depends on a broken one is skipped.** References (rule 13) are only followed through a valid graph (rules 1 to 9), and reachability (rule 9) needs exactly one trigger and unique ids. A trigger whose id isn't `trigger` gives `invalid_node_id` with `params.expected`.
 
@@ -939,7 +948,7 @@ The current [data model](data-model.md) does not cover everything above. To add,
 | `users.email_verified_at timestamptz` | Email confirmation |
 | Table `email_tokens(token_hash PK, user_id, purpose 'verify'\|'reset', expires_at, used_at)` | Email confirmation and password reset |
 | Table `login_codes(code_hash PK, user_id, client, expires_at)` | `/auth/oidc/exchange` |
-| `oauth_flows.purpose` accepts `'link'` | `/me/identities/{provider}/authorize` |
+| `oauth_flows.purpose` accepts `'link'` | `/users/me/identities/{provider}/authorize` |
 | `runs.test boolean` | `/workflows/{id}/test` |
 | `connections.status`: drop `'revoked'` (a disconnected service has no row) | Matches [section 7](#7-services-of-the-user) |
 
@@ -947,6 +956,5 @@ The current [data model](data-model.md) does not cover everything above. To add,
 
 ## 12. Open points
 
-- **How the engine handles a missing value at run time** (for example `{{ trigger.subject }}` when the email has no subject). This document only says that references are checked when saving; the run-time rule belongs in the workflow model documentation.
 - **Which providers offer sign-in.** Google only for now; adding one is configuration, `/auth/providers` lists it.
 - **Supported languages.** `en` and `fr` are assumed.

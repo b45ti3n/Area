@@ -1,0 +1,282 @@
+import { createHash } from 'node:crypto';
+import { type ConnectorAuth, ConnectorRegistry } from '@app/connectors';
+import {
+  type Connection,
+  ConnectionsRepository,
+  decrypt,
+  encrypt,
+  type OAuthProvider,
+  OAuthProviderError,
+  OAuthProviders,
+  TOKEN_KEY_ID,
+} from '@app/oauth';
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { generateToken, hashToken } from '../common/cipher/tokens.js';
+import { ApiError } from '../common/errors/api-error.js';
+import type { Env } from '../config/env.validation.js';
+import { CatalogService } from '../modules/catalog/catalog.service.js';
+import { OAuthFlowsRepository } from './oauth-flows.repository.js';
+
+/** How long the user has to accept at the provider. */
+const FLOW_TTL_MS = 10 * 60 * 1000;
+
+export type OAuthClient = 'web' | 'mobile';
+
+/** What the provider adds to the callback URL. */
+export interface CallbackQuery {
+  code?: string;
+  state?: string;
+  error?: string;
+}
+
+/** Codes sent back to the client in the redirect, see docs/api.md. */
+type CallbackError =
+  'access_denied' | 'flow_expired' | 'missing_scopes' | 'provider_error';
+
+/** One entry of `GET /services`: the user's state for a service of the catalogue. */
+export interface UserServiceState {
+  id: string;
+  subscribed: boolean;
+  connection: {
+    status: string;
+    accountLabel: string | null;
+    connectedAt: Date;
+  } | null;
+}
+
+/** A service connected with OAuth: its provider, and the scopes its connector needs. */
+interface OAuthService {
+  provider: OAuthProvider;
+  scopes: ConnectorAuth['scopes'];
+}
+
+@Injectable()
+export class ServicesService {
+  private readonly logger = new Logger(ServicesService.name);
+  private readonly encryptionKey: Buffer;
+  private readonly apiUrl: string;
+  private readonly webUrl: string;
+
+  constructor(
+    private readonly flows: OAuthFlowsRepository,
+    private readonly connections: ConnectionsRepository,
+    private readonly providers: OAuthProviders,
+    private readonly catalog: CatalogService,
+    private readonly connectors: ConnectorRegistry,
+    config: ConfigService<Env, true>,
+  ) {
+    this.encryptionKey = config.get('TOKEN_ENCRYPTION_KEY', { infer: true });
+    this.apiUrl = config.get('API_URL', { infer: true });
+    this.webUrl = config.get('WEB_URL', { infer: true });
+  }
+
+  /** The user's state for every service of the catalogue, in its order. */
+  async list(userId: string): Promise<UserServiceState[]> {
+    const subscribed = new Map(
+      (await this.connections.listForUser(userId)).map((s) => [
+        s.serviceId,
+        s.connection,
+      ]),
+    );
+    return this.catalog.getCatalog().services.map(({ id }) => {
+      const connection = subscribed.get(id);
+      return {
+        id,
+        subscribed: subscribed.has(id),
+        connection: connection
+          ? {
+              status: connection.status,
+              accountLabel: connection.accountLabel,
+              connectedAt: connection.createdAt,
+            }
+          : null,
+      };
+    });
+  }
+
+  /**
+   * Starts connecting a service for the user: stores an OAuth flow and returns the URL of
+   * the provider's consent page.
+   */
+  async authorize(
+    serviceId: string,
+    userId: string,
+    client: OAuthClient,
+  ): Promise<string> {
+    const service = this.oauthServiceOf(serviceId);
+    if (service === undefined) throw ApiError.notFound();
+    if (service === 'none') {
+      throw new ApiError(
+        409,
+        'no_auth_needed',
+        'The service needs no connection',
+      );
+    }
+    const { provider, scopes } = service;
+
+    // 1. Two random secrets: the state (our ticket) and the PKCE code verifier.
+    const state = generateToken();
+    const codeVerifier = generateToken();
+
+    // 2. What the provider receives instead of the verifier: its SHA-256, in base64url.
+    const codeChallenge = createHash('sha256')
+      .update(codeVerifier)
+      .digest('base64url');
+
+    // 3. Remember who is connecting what, until the provider sends the user back.
+    await this.flows.create({
+      stateHash: hashToken(state),
+      purpose: 'connect',
+      provider: provider.id,
+      userId,
+      client,
+      codeVerifierEnc: encrypt(codeVerifier, this.encryptionKey),
+      expiresAt: new Date(Date.now() + FLOW_TTL_MS),
+    });
+
+    // 4. The consent page, asking for what the service needs. The client opens it.
+    return provider.authorizationUrl({
+      redirectUri: this.redirectUri(serviceId),
+      scopes: [...provider.identityScopes, ...scopes],
+      state,
+      codeChallenge,
+    });
+  }
+
+  /**
+   * Finishes connecting the service when the provider sends the user back, and returns
+   * where to redirect the user: the services page of the client that started, with the
+   * result.
+   */
+  async callback(serviceId: string, query: CallbackQuery): Promise<string> {
+    // 1. Find the flow by its state, and delete it: a state works only once.
+    const flow = query.state
+      ? await this.flows.consume(hashToken(query.state))
+      : undefined;
+    const client: OAuthClient = flow?.client === 'mobile' ? 'mobile' : 'web';
+    const fail = (error: CallbackError) =>
+      this.clientRedirect(client, serviceId, { error });
+
+    // 2. The flow must be for this service, at its provider, and still valid.
+    const service = this.oauthServiceOf(serviceId);
+    if (
+      !flow ||
+      typeof service !== 'object' ||
+      flow.purpose !== 'connect' ||
+      flow.provider !== service.provider.id ||
+      !flow.userId ||
+      !flow.codeVerifierEnc ||
+      flow.expiresAt.getTime() < Date.now()
+    ) {
+      return fail('flow_expired');
+    }
+    const { provider, scopes } = service;
+
+    // 3. The user refused on the provider's page.
+    if (query.error || !query.code) return fail('access_denied');
+
+    try {
+      // 4. Trade the code and the PKCE verifier for tokens, server to server.
+      const codeVerifier = decrypt(flow.codeVerifierEnc, this.encryptionKey);
+      const tokens = await provider.exchangeCode(
+        query.code,
+        codeVerifier,
+        this.redirectUri(serviceId),
+      );
+
+      // 5. The user may have unticked some permissions the service needs.
+      if (!scopes.every((scope) => tokens.scopes.includes(scope))) {
+        return fail('missing_scopes');
+      }
+
+      // 6. A label to show which account is connected.
+      const accountLabel = await provider.fetchAccountLabel(tokens.accessToken);
+
+      // 7. Encrypt the tokens, then save the connection for this user.
+      await this.connections.save({
+        userId: flow.userId,
+        serviceId,
+        accountLabel,
+        accessTokenEnc: encrypt(tokens.accessToken, this.encryptionKey),
+        refreshTokenEnc: tokens.refreshToken
+          ? encrypt(tokens.refreshToken, this.encryptionKey)
+          : undefined,
+        keyId: TOKEN_KEY_ID,
+        accessExpiresAt: tokens.expiresAt,
+      });
+    } catch (error) {
+      if (error instanceof OAuthProviderError) return fail('provider_error');
+      throw error;
+    }
+
+    return this.clientRedirect(client, serviceId, { status: 'connected' });
+  }
+
+  /**
+   * Deletes the user's connection to the service, after asking its provider to forget the
+   * grant. The subscription stays. 404 when there is no connection.
+   */
+  async disconnect(userId: string, serviceId: string): Promise<void> {
+    const service = this.oauthServiceOf(serviceId);
+    if (typeof service !== 'object') throw ApiError.notFound();
+
+    const connection = await this.connections.delete(userId, serviceId);
+    if (!connection) throw ApiError.notFound();
+    await this.revoke(service.provider, connection);
+  }
+
+  /**
+   * Best effort: the tokens are already deleted, so AREA can no longer act even when the
+   * provider fails. Revoking the refresh token also ends the access tokens made with it.
+   */
+  private async revoke(
+    provider: OAuthProvider,
+    connection: Connection,
+  ): Promise<void> {
+    try {
+      const token = decrypt(
+        connection.refreshTokenEnc ?? connection.accessTokenEnc,
+        this.encryptionKey,
+      );
+      await provider.revoke(token);
+    } catch (error) {
+      this.logger.warn(
+        `Could not revoke the ${connection.serviceId} connection ${connection.id}: ${String(error)}`,
+      );
+    }
+  }
+
+  /**
+   * How the user connects the service: `undefined` when the catalogue doesn't have it,
+   * `'none'` when it needs no connection, else its provider and scopes.
+   */
+  private oauthServiceOf(serviceId: string): OAuthService | 'none' | undefined {
+    const service = this.catalog
+      .getCatalog()
+      .services.find((s) => s.id === serviceId);
+    if (!service) return undefined;
+    if (service.auth.type === 'none') return 'none';
+    // The catalogue and the connectors agree (catalog-connectors.spec.ts).
+    const auth = this.connectors.get(serviceId).auth;
+    if (!auth) throw new Error(`The connector of ${serviceId} has no auth`);
+    return { provider: this.providers.get(auth.provider), scopes: auth.scopes };
+  }
+
+  /** The services page of the web or mobile client, with the result in the query. */
+  private clientRedirect(
+    client: OAuthClient,
+    serviceId: string,
+    result: { status: 'connected' } | { error: CallbackError },
+  ): string {
+    const base =
+      client === 'mobile' ? 'area://services' : `${this.webUrl}/services`;
+    const params = new URLSearchParams({ service: serviceId, ...result });
+    return `${base}?${params.toString()}`;
+  }
+
+  /** Where the provider sends the user back: must match the URI declared at the provider. */
+  private redirectUri(serviceId: string): string {
+    return `${this.apiUrl}/api/v1/services/${serviceId}/connection/callback`;
+  }
+}

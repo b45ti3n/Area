@@ -1,10 +1,51 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
+import { ConnectorsModule } from '@app/connectors';
+import { DatabaseModule } from '@app/database';
+import { OAuthModule } from '@app/oauth';
+import { ROOT_ENV_FILE } from '@app/shared';
+import { validateEnv, type WorkerEnv } from './config/env.js';
+import { RUN_EXECUTOR_OPTIONS, RunExecutor } from './runs/run-executor.js';
+import { RunQueue } from './runs/run-queue.js';
+import { TriggerPoller } from './triggers/trigger-poller.js';
 import { WorkerController } from './worker.controller.js';
+import { WorkerScheduler } from './worker.scheduler.js';
 import { WorkerService } from './worker.service.js';
 
 @Module({
-  imports: [],
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: ROOT_ENV_FILE,
+      // ${VAR} in a value is replaced by VAR: DATABASE_URL is built from POSTGRES_*.
+      expandVariables: true,
+      validate: validateEnv,
+    }),
+    DatabaseModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<WorkerEnv, true>) => ({
+        url: config.get('DATABASE_URL', { infer: true }),
+      }),
+    }),
+    ScheduleModule.forRoot(),
+    ConnectorsModule,
+    OAuthModule,
+  ],
   controllers: [WorkerController],
-  providers: [WorkerService],
+  providers: [
+    WorkerService,
+    RunQueue,
+    RunExecutor,
+    TriggerPoller,
+    WorkerScheduler,
+    {
+      provide: RUN_EXECUTOR_OPTIONS,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<WorkerEnv, true>) => ({
+        concurrency: config.get('WORKER_CONCURRENCY', { infer: true }),
+      }),
+    },
+  ],
 })
 export class WorkerModule {}
