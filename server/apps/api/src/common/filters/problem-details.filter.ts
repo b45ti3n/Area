@@ -6,6 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { STATUS_CODES } from 'node:http';
 import { ApiError } from '../errors/api-error.js';
 
 interface Problem {
@@ -45,7 +46,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const http = host.switchToHttp();
     const response = http.getResponse<Response>();
     // Set by pino-http from the X-Request-Id header, or a new UUID (see @app/shared).
-    const traceId = String(http.getRequest<Request & { id?: unknown }>().id);
+    const traceId = http.getRequest<Request & { id: string }>().id;
     const body = this.toProblem(exception, traceId);
     response.status(body.status).type('application/problem+json').json(body);
   }

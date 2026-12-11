@@ -73,7 +73,7 @@ describe('Logging', () => {
 
     const logged = lines.find((line) => line.traceId === id);
     expect(logged?.msg).toBe('Unhandled error');
-    expect((logged?.err as { stack?: string }).stack).toContain('hunter2');
+    expect((logged?.err as { stack?: string } | undefined)?.stack).toContain('hunter2');
   });
 
   it('never returns internal details to the client', async () => {
@@ -91,9 +91,9 @@ describe('Logging', () => {
       .expect(200);
 
     const [line] = linesOf(response.headers['x-request-id'] as string);
-    const headers = (line?.req as { headers: Record<string, string> }).headers;
-    expect(headers.authorization).toBe('[Redacted]');
-    expect(headers.cookie).toBe('[Redacted]');
+    const headers = (line?.req as { headers: Record<string, string> } | undefined)?.headers;
+    expect(headers?.authorization).toBe('[Redacted]');
+    expect(headers?.cookie).toBe('[Redacted]');
     expect(JSON.stringify(lines)).not.toContain('my-secret');
   });
 
