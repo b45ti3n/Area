@@ -6,7 +6,7 @@ import {
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { FormAlert } from '../../components/FormAlert';
-import { ServiceCard } from '../../components/ServiceCard';
+import { ServiceRow } from '../../components/ServiceRow';
 import { Button } from '../../components/ui/Button';
 import i18n from '../../i18n';
 import { useReloadOnLanguageChange } from '../../i18n/useReloadOnLanguageChange';
@@ -97,24 +97,25 @@ function ServicesPage() {
       {catalog.services.length === 0 ? (
         <p className="text-on-canvas-muted">{t('services.empty')}</p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="flex flex-col gap-3">
           {catalog.services.map((service) => (
-            <ServiceCard
-              key={service.id}
-              service={service}
-              state={
-                states.find((state) => state.id === service.id) ?? {
-                  id: service.id,
-                  subscribed: false,
-                  connection: null,
+            <li key={service.id}>
+              <ServiceRow
+                service={service}
+                state={
+                  states.find((state) => state.id === service.id) ?? {
+                    id: service.id,
+                    subscribed: false,
+                    connection: null,
+                  }
                 }
-              }
-              api={services}
-              openProvider={openProvider}
-              onChanged={() => router.invalidate()}
-            />
+                api={services}
+                openProvider={openProvider}
+                onChanged={() => router.invalidate()}
+              />
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </>
   );

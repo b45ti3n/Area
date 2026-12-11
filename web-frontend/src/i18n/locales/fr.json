@@ -71,7 +71,9 @@
       "append": "Ajouter une réaction après {{name}}",
       "appendBranch": "Ajouter une réaction quand {{name}} est {{branch}}",
       "issues_one": "{{count}} problème",
-      "issues_other": "{{count}} problèmes"
+      "issues_other": "{{count}} problèmes",
+      "moreFields_one": "+{{count}} autre champ",
+      "moreFields_other": "+{{count}} autres champs"
     },
     "inspector": {
       "label": "Réglages du nœud",

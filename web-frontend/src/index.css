@@ -49,6 +49,7 @@
   --flow-edge: #4ade80;
   --flow-selected: #3b82f6;
   --flow-danger: #f87171;
+  --flow-condition: #a78bfa;
 }
 
 [data-theme='dark'] {

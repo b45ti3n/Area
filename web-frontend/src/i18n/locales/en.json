@@ -71,7 +71,9 @@
       "append": "Add a reaction after {{name}}",
       "appendBranch": "Add a reaction when {{name}} is {{branch}}",
       "issues_one": "{{count}} problem",
-      "issues_other": "{{count}} problems"
+      "issues_other": "{{count}} problems",
+      "moreFields_one": "+{{count}} more field",
+      "moreFields_other": "+{{count}} more fields"
     },
     "inspector": {
       "label": "Node settings",

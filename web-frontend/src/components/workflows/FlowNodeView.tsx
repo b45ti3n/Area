@@ -1,15 +1,20 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { useTranslation } from 'react-i18next';
 import { catalogEntry, type FlowNode } from '../../workflows/graph';
+import type { ParamSchema, ServiceDefinition } from '../../services';
 import type { Branch, WorkflowNode } from '../../workflows';
 import { useEditor } from './editorContext';
 import { CheckIcon, NodeTile } from './nodeIcons';
+import { useParamOptions } from './useParamOptions';
 
 /**
  * Vertical centre of a node's header, in px. Handles sit there, so edges
  * between nodes on the same row stay straight whatever their body holds.
  */
 const HEADER_CENTER = 26;
+
+/** Most fields listed under a node; the rest are counted. */
+const MAX_FIELDS = 4;
 
 const handleClass =
   '!size-2.5 !min-w-0 !rounded-full !border-2 !border-flow-node !bg-flow-handle transition-transform hover:!scale-150 hover:!bg-flow-edge';
@@ -44,11 +49,26 @@ function AppendButton({
   );
 }
 
-/** Name, subtitle and a short summary of the settings of a node. */
+/** One filled param of a node, as listed under it. */
+interface FieldLine {
+  name: string;
+  schema: ParamSchema;
+  value: unknown;
+}
+
+/** Whether a param value is worth showing: not empty. */
+function isFilled(value: unknown): boolean {
+  if (typeof value === 'string') return value.trim() !== '';
+  if (Array.isArray(value)) return value.length > 0;
+  return typeof value === 'number' || typeof value === 'boolean';
+}
+
+/** Service, name, subtitle and filled params of a node, from the catalogue. */
 function useNodeText(node: WorkflowNode): {
+  service?: ServiceDefinition;
   title: string;
   subtitle: string;
-  summary: string;
+  fields: FieldLine[];
 } {
   const { t } = useTranslation();
   const { catalog } = useEditor();
@@ -59,29 +79,96 @@ function useNodeText(node: WorkflowNode): {
     return {
       title: t('workflows.node.condition'),
       subtitle: operator?.name ?? '',
-      summary: '',
+      fields: [],
     };
   }
   const service = catalog.services.find((s) => s.id === node.service);
   const entry = catalogEntry(node, catalog);
-  const summary = Object.keys(entry?.params.properties ?? {})
-    .map((key) => node.params[key])
-    .filter(
-      (value): value is string | number =>
-        (typeof value === 'string' && value.trim() !== '') ||
-        typeof value === 'number',
-    )
-    .slice(0, 2)
-    .join(' · ');
+  const fields = Object.entries(entry?.params.properties ?? {})
+    .map(([name, schema]) => ({ name, schema, value: node.params[name] }))
+    .filter((field) => isFilled(field.value));
   return {
     title:
       entry?.name ??
       (node.type === 'trigger'
         ? t('workflows.node.chooseTrigger')
         : t('workflows.node.chooseReaction')),
+    service,
     subtitle: service?.name ?? t(`workflows.node.${node.type}`),
-    summary,
+    fields,
   };
+}
+
+/**
+ * One param under a node: its title and its value. A value picked from the
+ * user's account (`x-options`) shows the label of its choice, such as
+ * `#general` for a channel id, like the field in the settings does.
+ */
+function FieldRow({
+  serviceId,
+  field,
+  params,
+}: {
+  serviceId: string;
+  field: FieldLine;
+  params: Record<string, unknown>;
+}) {
+  const { t } = useTranslation();
+  const { state } = useParamOptions(serviceId, field.schema, params);
+  const { value } = field;
+  let text: string;
+  if (typeof value === 'boolean') {
+    text = value ? t('workflows.inspector.yes') : t('workflows.inspector.no');
+  } else if (Array.isArray(value)) {
+    text = value.map(String).join(', ');
+  } else {
+    text = String(value);
+  }
+  if (state.status === 'ready') {
+    text = state.options.find((o) => o.value === value)?.label ?? text;
+  }
+  return (
+    <div className="flex min-w-0 items-baseline gap-2">
+      <dt className="max-w-[45%] shrink-0 truncate text-flow-muted">
+        {field.schema.title ?? field.name}
+      </dt>
+      <dd title={text} className="min-w-0 truncate font-mono text-flow-text">
+        {text}
+      </dd>
+    </div>
+  );
+}
+
+/** The filled params of a trigger or reaction, one per line. */
+function FieldList({
+  node,
+  fields,
+}: {
+  node: WorkflowNode;
+  fields: FieldLine[];
+}) {
+  const { t } = useTranslation();
+  if (node.type === 'condition' || fields.length === 0) return null;
+  const hidden = fields.length - MAX_FIELDS;
+  return (
+    <div className="px-3 pb-2.5">
+      <dl className="flex flex-col gap-0.5 rounded-md bg-flow px-2 py-1.5 text-xs">
+        {fields.slice(0, MAX_FIELDS).map((field) => (
+          <FieldRow
+            key={field.name}
+            serviceId={node.service}
+            field={field}
+            params={node.params}
+          />
+        ))}
+        {hidden > 0 && (
+          <p className="text-flow-muted">
+            {t('workflows.node.moreFields', { count: hidden })}
+          </p>
+        )}
+      </dl>
+    </div>
+  );
 }
 
 /** Right of the header: problems after a save attempt, else whether the node is set up. */
@@ -123,7 +210,7 @@ export function FlowNodeView({ id, data, selected }: NodeProps<FlowNode>) {
   const { t } = useTranslation();
   const { issueCounts } = useEditor();
   const node = data.node;
-  const { title, subtitle, summary } = useNodeText(node);
+  const { service, title, subtitle, fields } = useNodeText(node);
   const hasIssues = (issueCounts.get(id) ?? 0) > 0;
   const isTrigger = node.type === 'trigger';
   const isCondition = node.type === 'condition';
@@ -140,7 +227,7 @@ export function FlowNodeView({ id, data, selected }: NodeProps<FlowNode>) {
       ].join(' ')}
     >
       <div className="flex items-center gap-3 px-3 py-2.5">
-        <NodeTile node={node} />
+        <NodeTile node={node} service={service} />
         <div className="min-w-0 flex-1 text-left">
           <p className="truncate text-sm leading-tight font-semibold">
             {title}
@@ -152,13 +239,7 @@ export function FlowNodeView({ id, data, selected }: NodeProps<FlowNode>) {
         <StatusMark id={id} />
       </div>
 
-      {summary && (
-        <div className="px-3 pb-2.5">
-          <p className="truncate rounded-md bg-flow px-2 py-1 font-mono text-xs text-flow-muted">
-            {summary}
-          </p>
-        </div>
-      )}
+      <FieldList node={node} fields={fields} />
 
       {!isTrigger && (
         <Handle

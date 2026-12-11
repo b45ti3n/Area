@@ -8,7 +8,7 @@ import {
   type ServiceDefinition,
   type ServicesApi,
 } from '../services';
-import { testCatalog } from '../test/fakeServicesApi';
+import { testCatalog, testIcon } from '../test/fakeServicesApi';
 import { renderApp } from '../test/renderApp';
 import { testSummary, testWorkflow } from '../test/fakeWorkflowsApi';
 import { WorkflowsError, type WorkflowsApi } from '../workflows';
@@ -95,6 +95,16 @@ describe('workflow builder', () => {
     expect(inspector()).toHaveTextContent(
       'Select a node on the canvas to set it up.',
     );
+  });
+
+  it("draws each node with its service's logo from the catalogue", async () => {
+    renderApp('/workflows/wf-1', { loggedIn: true });
+
+    const canvas = await screen.findByLabelText('Workflow canvas');
+    await within(canvas).findAllByText('Gmail');
+    const logo = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(testIcon('#f472b6').svg)}`;
+    const images = [...canvas.querySelectorAll('img')];
+    expect(images.map((img) => img.getAttribute('src'))).toEqual([logo, logo]);
   });
 
   it('refuses to save an incomplete workflow and says what is missing', async () => {
@@ -260,6 +270,7 @@ const chat: ServiceDefinition = {
   id: 'chat',
   name: 'Chat',
   description: 'A chat service.',
+  icon: testIcon('#34d399'),
   auth: { type: 'oauth2', provider: 'chat' },
   actions: [
     {
@@ -382,6 +393,12 @@ describe('choices from the account', () => {
     await pick('Server', 'Other server');
     expect(field('Channel')).toHaveValue('');
     await pick('Channel', '#random');
+
+    // The node lists each field on its own line, with the label of its choice.
+    const canvas = screen.getByLabelText('Workflow canvas');
+    expect(within(canvas).getByText('Other server')).toBeInTheDocument();
+    expect(within(canvas).getByText('#random')).toBeInTheDocument();
+    expect(within(canvas).queryByText('444')).not.toBeInTheDocument();
 
     // A reaction can take a value of the trigger instead of a choice.
     await userEvent.click(

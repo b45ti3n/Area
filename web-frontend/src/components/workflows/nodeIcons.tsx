@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import type { ServiceDefinition } from '../../services';
+import { ServiceIcon } from '../ServiceIcon';
 import type { WorkflowNode } from '../../workflows';
 
 /** A 24×24 stroke icon, drawn in `currentColor`. */
@@ -18,26 +20,6 @@ function Icon({ children }: { children: ReactNode }) {
     </svg>
   );
 }
-
-const MailIcon = () => (
-  <Icon>
-    <rect x="2" y="4" width="20" height="16" rx="2" />
-    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-  </Icon>
-);
-
-const ChatIcon = () => (
-  <Icon>
-    <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
-  </Icon>
-);
-
-const ClockIcon = () => (
-  <Icon>
-    <circle cx="12" cy="12" r="10" />
-    <path d="M12 6v6l4 2" />
-  </Icon>
-);
 
 const BranchIcon = () => (
   <Icon>
@@ -84,34 +66,8 @@ export const CheckIcon = () => (
   </svg>
 );
 
-/** How a node looks on the canvas: its icon and the hue of its tile. */
-interface NodeLook {
-  icon: ReactNode;
-  /** Any CSS colour. The tile is a translucent wash of it. */
-  color: string;
-}
-
-/** Known services. Unknown ones still get a neutral tile, so new services work unchanged. */
-const services: Record<string, NodeLook> = {
-  gmail: { icon: <MailIcon />, color: '#f472b6' },
-  discord: { icon: <ChatIcon />, color: '#34d399' },
-  timer: { icon: <ClockIcon />, color: '#fb923c' },
-};
-
-function nodeLook(node: WorkflowNode): NodeLook {
-  if (node.type === 'condition')
-    return { icon: <BranchIcon />, color: '#a78bfa' };
-  if (!node.service)
-    return {
-      icon: node.type === 'trigger' ? <ZapIcon /> : <PlusIcon />,
-      color: '#9ca3af',
-    };
-  return services[node.service] ?? { icon: <BoxIcon />, color: '#60a5fa' };
-}
-
-/** The icon tile of a node, coloured after its kind and its service. */
-export function NodeTile({ node }: { node: WorkflowNode }) {
-  const { icon, color } = nodeLook(node);
+/** A square tile washed with `color`, holding `children`. */
+function Tile({ color, children }: { color: string; children: ReactNode }) {
   return (
     <span
       aria-hidden="true"
@@ -121,7 +77,46 @@ export function NodeTile({ node }: { node: WorkflowNode }) {
         backgroundColor: `color-mix(in srgb, ${color} 16%, transparent)`,
       }}
     >
-      {icon}
+      {children}
     </span>
+  );
+}
+
+/**
+ * The icon tile of a node. A trigger or reaction shows its service's logo and
+ * colour, both from the catalogue: the frontend knows no service. Only what
+ * isn't a service has an icon of its own: a condition, a node with no service
+ * chosen yet, and a service the catalogue no longer has.
+ *
+ * @param node The node.
+ * @param service Its service in the catalogue, when it has one.
+ */
+export function NodeTile({
+  node,
+  service,
+}: {
+  node: WorkflowNode;
+  service?: ServiceDefinition;
+}) {
+  if (node.type === 'condition') {
+    return (
+      <Tile color="var(--flow-condition)">
+        <BranchIcon />
+      </Tile>
+    );
+  }
+  if (service) return <ServiceIcon icon={service.icon} size="sm" />;
+  return (
+    <Tile color="var(--flow-muted)">
+      {!node.service ? (
+        node.type === 'trigger' ? (
+          <ZapIcon />
+        ) : (
+          <PlusIcon />
+        )
+      ) : (
+        <BoxIcon />
+      )}
+    </Tile>
   );
 }
