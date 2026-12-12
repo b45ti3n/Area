@@ -1,54 +1,129 @@
+import {
+  MAX_INTERVAL_MINUTES,
+  MIN_INTERVAL_MINUTES,
+  TIMEZONES,
+  WEEKDAYS,
+} from '@app/connectors';
 import type { Catalog } from './catalog.types.js';
+import { DISCORD_SERVICE } from './services/discord.catalog.js';
 
+/**
+ * Only what the server can run: every Action and REAction here has its code in
+ * `libs/connectors`, and `catalog-connectors.spec.ts` fails when the two disagree.
+ */
 export const CATALOG: Catalog = {
   version: '1.0.0',
   services: [
     {
-      id: 'gmail',
-      name: 'Gmail',
-      description: "Google's email service.",
-      auth: { type: 'oauth2', provider: 'google' },
+      id: 'timer',
+      name: 'Timer',
+      description: 'Starts a workflow at set times.',
+      auth: { type: 'none' },
       actions: [
         {
-          id: 'new_email',
-          name: 'New email received',
-          description: 'Starts when an email arrives that matches the filter.',
+          id: 'schedule',
+          name: 'On a schedule',
+          description:
+            'Starts at a time of day, on the chosen days of the week.',
           detection: 'polling',
           params: {
             type: 'object',
             properties: {
-              from: { type: 'string', format: 'email', title: 'From' },
-              subjectContains: { type: 'string', title: 'Subject contains' },
+              days: {
+                type: 'array',
+                title: 'Days',
+                items: { type: 'string', enum: [...WEEKDAYS] },
+                minItems: 1,
+                uniqueItems: true,
+              },
+              time: {
+                type: 'string',
+                title: 'Time (HH:MM)',
+                pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$',
+              },
+              timezone: {
+                type: 'string',
+                title: 'Time zone',
+                enum: [...TIMEZONES],
+              },
             },
-            required: [],
+            required: ['days', 'time', 'timezone'],
           },
           outputs: {
-            subject: { type: 'string', description: 'Subject of the email' },
-            from: { type: 'string', description: 'Sender address' },
-            body: { type: 'string', description: 'Text of the email' },
-            receivedAt: {
+            firedAt: {
               type: 'string',
               format: 'date-time',
-              description: 'Arrival time',
+              description: 'The scheduled time, in UTC',
+            },
+            date: {
+              type: 'string',
+              description: 'Date in the time zone, YYYY-MM-DD',
+            },
+            time: {
+              type: 'string',
+              description: 'Time in the time zone, HH:MM',
+            },
+            weekday: {
+              type: 'string',
+              description: 'Day of the week in the time zone: monday to sunday',
             },
           },
           example: {
-            subject: 'Invoice 42',
-            from: 'boss@example.com',
-            body: 'Please find the invoice attached.',
-            receivedAt: '2026-12-07T08:00:00Z',
+            firedAt: '2026-12-07T07:00:00.000Z',
+            date: '2026-12-07',
+            time: '08:00',
+            weekday: 'monday',
           },
         },
+        {
+          id: 'every_n_minutes',
+          name: 'Every few minutes',
+          description: 'Starts again and again, at a fixed interval.',
+          detection: 'polling',
+          params: {
+            type: 'object',
+            properties: {
+              minutes: {
+                type: 'integer',
+                title: 'Minutes',
+                minimum: MIN_INTERVAL_MINUTES,
+                maximum: MAX_INTERVAL_MINUTES,
+              },
+            },
+            required: ['minutes'],
+          },
+          outputs: {
+            firedAt: {
+              type: 'string',
+              format: 'date-time',
+              description: 'When it started, in UTC',
+            },
+          },
+          example: { firedAt: '2026-12-07T08:00:00.000Z' },
+        },
       ],
+      reactions: [],
+    },
+    DISCORD_SERVICE,
+    {
+      id: 'gmail',
+      name: 'Gmail',
+      description: 'Sends emails from your Google account.',
+      auth: { type: 'oauth2', provider: 'google' },
+      actions: [],
       reactions: [
         {
           id: 'send_email',
           name: 'Send an email',
-          description: 'Sends an email from the connected account.',
+          description: 'Sends a plain text email from the connected account.',
           params: {
             type: 'object',
             properties: {
-              to: { type: 'string', title: 'To' },
+              to: {
+                type: 'string',
+                title: 'To',
+                description: 'One address, or several separated by commas',
+              },
               subject: { type: 'string', title: 'Subject' },
               body: { type: 'string', title: 'Body', 'x-multiline': true },
             },
@@ -56,6 +131,34 @@ export const CATALOG: Catalog = {
           },
           outputs: {
             messageId: { type: 'string', description: 'Id of the sent email' },
+            threadId: {
+              type: 'string',
+              description: 'Id of the conversation of the email',
+            },
+          },
+        },
+        {
+          id: 'reply_to_email',
+          name: 'Reply to an email',
+          description:
+            'Answers an email of the connected account in its conversation, to its sender.',
+          params: {
+            type: 'object',
+            properties: {
+              messageId: {
+                type: 'string',
+                title: 'Id of the email to answer',
+              },
+              body: { type: 'string', title: 'Body', 'x-multiline': true },
+            },
+            required: ['messageId', 'body'],
+          },
+          outputs: {
+            messageId: { type: 'string', description: 'Id of the reply' },
+            threadId: {
+              type: 'string',
+              description: 'Id of the conversation of the email',
+            },
           },
         },
       ],

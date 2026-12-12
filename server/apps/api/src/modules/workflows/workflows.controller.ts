@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiNoContentResponse,
   ApiOperation,
   ApiResponse,
   ApiTags,
@@ -21,6 +22,7 @@ import {
 import type { Request, Response } from 'express';
 import type { AuthenticatedUser } from '../../common/interfaces/authenticated-request.interface.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { ApiProblem } from '../../common/decorators/api-problem.decorator.js';
 import {
   type CreateWorkflowInput,
   createWorkflowSchema,
@@ -42,10 +44,15 @@ import {
   type WorkflowSummary,
   WorkflowsService,
 } from './workflows.service.js';
+import {
+  validWorkflowSchema,
+  workflowSchema,
+  workflowSummariesSchema,
+} from './dto/workflows.responses.js';
 
 @ApiTags('workflows')
 @ApiBearerAuth()
-@ApiResponse({ status: 401, description: '`unauthenticated`' })
+@ApiProblem(401, '`unauthenticated`')
 @Controller('workflows')
 export class WorkflowsController {
   constructor(private readonly workflows: WorkflowsService) {}
@@ -55,6 +62,7 @@ export class WorkflowsController {
   @ApiResponse({
     status: 200,
     description: 'Workflows, without their definition',
+    standardSchema: workflowSummariesSchema,
   })
   list(@CurrentUser() user: AuthenticatedUser): Promise<WorkflowSummary[]> {
     return this.workflows.list(user.id);
@@ -69,11 +77,15 @@ export class WorkflowsController {
   @ApiResponse({
     status: 201,
     description: 'Created; body as `GET /workflows/{id}`',
+    standardSchema: workflowSchema,
+    headers: {
+      Location: {
+        description: 'URL of the new workflow',
+        schema: { type: 'string' },
+      },
+    },
   })
-  @ApiResponse({
-    status: 422,
-    description: '`validation_failed`, `workflow_invalid`',
-  })
+  @ApiProblem(422, '`validation_failed`, `workflow_invalid`')
   async create(
     @CurrentUser() user: AuthenticatedUser,
     @Body({ schema: createWorkflowSchema }) body: CreateWorkflowInput,
@@ -88,11 +100,12 @@ export class WorkflowsController {
   @Post('validate')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Check a definition without saving it' })
-  @ApiResponse({ status: 200, description: '`{ "valid": true }`' })
   @ApiResponse({
-    status: 422,
-    description: '`validation_failed`, `workflow_invalid`',
+    status: 200,
+    description: 'The definition is valid',
+    standardSchema: validWorkflowSchema,
   })
+  @ApiProblem(422, '`validation_failed`, `workflow_invalid`')
   validate(
     @Body({ schema: validateWorkflowSchema }) body: ValidateWorkflowInput,
   ): { valid: true } {
@@ -102,8 +115,12 @@ export class WorkflowsController {
 
   @Get(':workflowId')
   @ApiOperation({ summary: 'One workflow with its definition' })
-  @ApiResponse({ status: 200, description: 'Workflow' })
-  @ApiResponse({ status: 404, description: '`not_found`' })
+  @ApiResponse({
+    status: 200,
+    description: 'Workflow',
+    standardSchema: workflowSchema,
+  })
+  @ApiProblem(404, '`not_found`')
   get(
     @CurrentUser() user: AuthenticatedUser,
     @Param('workflowId') id: string,
@@ -117,16 +134,14 @@ export class WorkflowsController {
     description:
       '`version` must be the one the client loaded. A changed trigger resets the hook cursor.',
   })
-  @ApiResponse({ status: 200, description: 'Saved; body as `GET`' })
-  @ApiResponse({ status: 404, description: '`not_found`' })
   @ApiResponse({
-    status: 409,
-    description: '`version_conflict`, with the current `version`',
+    status: 200,
+    description: 'Saved',
+    standardSchema: workflowSchema,
   })
-  @ApiResponse({
-    status: 422,
-    description: '`validation_failed`, `workflow_invalid`',
-  })
+  @ApiProblem(404, '`not_found`')
+  @ApiProblem(409, '`version_conflict`, with the current `version`')
+  @ApiProblem(422, '`validation_failed`, `workflow_invalid`')
   replace(
     @CurrentUser() user: AuthenticatedUser,
     @Param('workflowId') id: string,
@@ -137,13 +152,14 @@ export class WorkflowsController {
 
   @Patch(':workflowId')
   @ApiOperation({ summary: 'Enable, disable or rename' })
-  @ApiResponse({ status: 200, description: 'Body as `GET`' })
-  @ApiResponse({ status: 404, description: '`not_found`' })
   @ApiResponse({
-    status: 409,
-    description: '`connection_required`, with the `services` to connect',
+    status: 200,
+    description: 'Updated',
+    standardSchema: workflowSchema,
   })
-  @ApiResponse({ status: 422, description: '`validation_failed`' })
+  @ApiProblem(404, '`not_found`')
+  @ApiProblem(409, '`connection_required`, with the `services` to connect')
+  @ApiProblem(422, '`validation_failed`')
   update(
     @CurrentUser() user: AuthenticatedUser,
     @Param('workflowId') id: string,
@@ -157,8 +173,8 @@ export class WorkflowsController {
   @ApiOperation({
     summary: 'Delete, with its trigger, hook state, events and runs',
   })
-  @ApiResponse({ status: 204, description: 'Deleted' })
-  @ApiResponse({ status: 404, description: '`not_found`' })
+  @ApiNoContentResponse({ description: 'Deleted' })
+  @ApiProblem(404, '`not_found`')
   delete(
     @CurrentUser() user: AuthenticatedUser,
     @Param('workflowId') id: string,

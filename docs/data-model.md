@@ -61,6 +61,7 @@ erDiagram
     text service_id
     text access_token_enc
     text key_id
+    timestamptz connected_at "latest consent"
   }
   subscriptions {
     uuid id PK
@@ -71,6 +72,7 @@ erDiagram
   oauth_flows {
     text state_hash PK "SHA-256, hex"
     text purpose
+    text service_id "connect flows only"
     uuid user_id FK
     timestamptz expires_at
   }
@@ -124,9 +126,10 @@ Only the key columns are shown. The full definitions are in the Drizzle schema (
 - **Identity and access are separate.** `identities` answers "who is this person" (OIDC) and holds no token. `connections` answers "what did the user allow AREA to do on a service" (OAuth2) and holds encrypted tokens.
 - **A workflow is a JSON document** (`workflows.definition`, nodes in execution order). Adding a service needs no migration. The server validates the JSON.
 - **`workflow_triggers` is a derived copy** of the trigger, so hooks can search it with an index. It is written in the same transaction as the workflow.
-- **`hook_events` prevents duplicates.** Inserting the same `(workflow_id, event_key)` twice fails, so an event never triggers twice.
+- **`hook_events` prevents duplicates.** Inserting the same `(workflow_id, event_key)` twice fails, so an event never triggers twice. Keys are kept 7 days, then the worker deletes them, along with the other expired rows ([worker.md](worker.md#cleanup)).
 - **Only standard PostgreSQL types.** No extension and no custom type. Emails are stored as `text` and kept unique without regard to case by a unique index on `lower(email)`; the server also saves them in lower case. Hashes are stored as `text`: a SHA-256 written in lower-case hexadecimal (64 characters).
 - **An email is confirmed by a single-use token.** `email_verification_tokens` keeps the SHA-256 of the token sent by email, valid 24 hours. Using it sets `used_at` and `users.email_verified_at` in one statement, so it works once even under concurrent requests. A new token deletes the unused ones of the same user. Sign-in with a password requires `email_verified_at`.
+- **An OAuth flow is bound to what it was started for.** A `connect` flow keeps its `service_id` (a CHECK makes it required for `connect` and absent for `login`), and the callback refuses a flow started for another service, even at the same provider: one service's consent must never connect another.
 - **Tokens are never stored in clear text.** Third party tokens are encrypted (`*_enc`, with `key_id` to support key rotation). Session tokens and OAuth states are stored as hashes. No token appears in `runs`, `node_runs` or logs.
 
 ## Changing the schema
@@ -159,4 +162,5 @@ Rules:
 - No email confirmation at registration.
 - No history of workflow versions: editing a workflow replaces its definition.
 - No automatic retry: a failed run stays `failed`.
+- A run executes the workflow's definition as it is when the worker takes the run, not when it was queued: an edit in between applies to it.
 - One connection per service and per user.

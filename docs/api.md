@@ -3,11 +3,11 @@
 | | |
 |---|---|
 | Milestone | Plan |
-| Status | Draft, to be turned into `@nestjs/swagger` DTOs |
-| Last updated | 2026-12-07 |
+| Status | Draft. Built routes are described in [`server/openapi.json`](../server/openapi.json), generated from the code |
+| Last updated | 2026-12-11 |
 | Related | [Data model](data-model.md), [Back-end technology selection](backend_technology_selection.md) |
 
-This document is the contract between the server and the two clients. It lists every route, what it takes, what it returns and how it fails. The OpenAPI description served by the server must match it; when they disagree, a test fails and one of them is fixed.
+This document is the contract between the server and the two clients. It lists every route, what it takes, what it returns and how it fails. The OpenAPI description served by the server (`/api/docs-json`, committed as `server/openapi.json`) must match it; when they disagree, one of them is fixed. Two tests hold the server to that description: `apps/api/src/openapi.spec.ts` fails when `server/openapi.json` is not the one the code generates (`pnpm openapi:generate` rewrites it), and the contract tests (`apps/api/test/*-contract.e2e-spec.ts`) fail when a response doesn't match it.
 
 Sequence diagrams of the sign-in and service connection flows: [AREA sign-in flows](https://claude.ai/artifact/MQrghkymH3tGMfQ2XQAwoZ).
 
@@ -101,7 +101,7 @@ Codes used by every route:
 | 429 | `rate_limited` | Too many requests; `Retry-After` header says when to retry |
 | 500 | `internal_error` | Bug; the response has a `traceId` to find the logs |
 
-Route-specific codes are listed with each route.
+Route-specific codes are listed with each route. Any other 4xx status has the code of its standard name, in snake case (`409` → `conflict`, `410` → `gone`), so the code never says something else than the status.
 
 ### Pagination
 
@@ -109,7 +109,14 @@ Long lists use a cursor: `?limit=20&cursor=<opaque>`. The response is `{ "items"
 
 ### Rate limits
 
-Routes under `/auth` that take an email or a password are limited per IP and per email (for example 10 requests per minute). They return `429 rate_limited` with `Retry-After`.
+Routes under `/auth` that take an email or a password are limited per IP and per email, each route counted apart:
+
+| Route | Per IP | Per email |
+|---|---|---|
+| `POST /auth/register` | 10 a minute | 3 an hour (each request sends an email) |
+| `POST /auth/login` | 10 a minute | 10 every 15 minutes |
+
+The email is counted trimmed and in lower case, as it is stored. Past a limit, the route answers `429 rate_limited` with `Retry-After`, in seconds. The counters live in the API's memory: they restart with it, and each API instance has its own.
 
 ## 2. All routes
 
@@ -256,9 +263,11 @@ Sends a link to `<web>/reset-password?token=…`, valid 30 minutes, single use. 
 - Web: no body, the cookie is sent automatically.
 - Mobile: `{ "refreshToken": "…" }`.
 
-Returns the same body as `/auth/login`, with a new refresh token. The old one is marked `revoked_at` and points to the new one (`replaced_by`).
+Returns the same body as `/auth/login`, with a new refresh token. The old one is marked `revoked_at` and points to the new one (`replaced_by`). The new token goes where the first one of its family went, decided by the `client` stored at sign-in: the cookie for `web`, the body for `mobile`. A new token is valid 30 days from the refresh.
 
 If a refresh token that was **already replaced** is presented, it has been stolen: every token of its `family_id` is revoked and the user must sign in again on every device of that family.
+
+**Never refresh twice at the same time with the same token.** The second request finds the token already replaced, exactly as a thief would, and signs the user out. A web client with several tabs shares one refresh between them (for example a lock with the Web Locks API, `navigator.locks.request('area-refresh', …)`), and refreshes only when the access token expires or a request answers `401 unauthenticated`.
 
 | Status | `code` | When |
 |---|---|---|
@@ -267,7 +276,7 @@ If a refresh token that was **already replaced** is presented, it has been stole
 
 ### `POST /auth/logout` — Refresh token
 
-Same input as `/auth/refresh`. Revokes the refresh token and, on web, clears the cookie. Always `204`, even if the token was already invalid.
+Same input as `/auth/refresh`. Revokes the refresh token and, when the request carried the cookie, clears it. Always `204`, even if the token was already invalid. The access token stays valid until it expires (15 minutes at most): the client forgets it.
 
 ## 4. OIDC sign-in
 
@@ -508,9 +517,10 @@ The machine-readable description of what the server offers. The clients build th
 | Field | Meaning |
 |---|---|
 | `auth.type` | `oauth2`: the user must connect the service ([section 7](#7-services-of-the-user)). `none`: subscribing is enough |
-| `detection` | `polling` or `webhook`: how the hook detects the Action. Shown to the user ("checked every 5 minutes") |
+| `detection` | `polling` or `webhook`: how the hook detects the Action. `webhook` means the service pushes the event as it happens (Discord's Gateway), with no polling. Shown to the user ("checked every 5 minutes", "instant") |
 | `params` | A JSON Schema for the node's parameters. The builder draws its form from it; the server validates against it when saving |
-| `params.*.x-options` | When set (for example `"channels"`), the builder fetches the choices from `/services/{serviceId}/options/channels` |
+| `params.*.x-options` | When set (for example `"channels"`), the builder fetches the choices from `/services/{serviceId}/options/channels` and shows a list to filter and pick from: the param gets the choice's `value`, the user sees its `label`. The field still takes any text or a template (`{{ trigger.channelId }}`), so the list never blocks the user, for example when the service isn't connected yet |
+| `params.*.x-options-params` | The sibling params the choices depend on, sent in that request's query: `["guildId"]` gives `/services/discord/options/channels?guildId=1180…`. The builder fetches again when one of them changes, waits while one is empty or a template, and clears the param when one changes |
 | `params.*.x-multiline` | Hint for the builder: show a text area |
 | `outputs` | The keys the node publishes. Later nodes may reference only these: `{{ trigger.subject }}`, `{{ node_2.messageId }}` |
 | `example` | A sample output of the Action, used by the builder's preview and by `/workflows/{id}/test` |
@@ -521,7 +531,7 @@ A **subscription** means "I use this service in AREA" (`subscriptions`). A **con
 
 ### `GET /services`
 
-The user's state for **every** service of the catalogue. The clients join it with `/catalog` by `id`.
+The user's state for **every** service of the catalogue, in the catalogue's order. The clients join it with `/catalog` by `id`.
 
 ```json
 [
@@ -534,7 +544,8 @@ The user's state for **every** service of the catalogue. The clients join it wit
       "connectedAt": "2026-12-07T13:30:00Z"
     }
   },
-  { "id": "timer", "subscribed": false, "connection": null }
+  { "id": "timer", "subscribed": false, "connection": null },
+  { "id": "discord", "subscribed": false, "connection": null }
 ]
 ```
 
@@ -544,6 +555,8 @@ The user's state for **every** service of the catalogue. The clients join it wit
 |---|---|---|
 | `active` | Tokens work | Connected |
 | `needs_reauth` | The provider refused the refresh token (access revoked, password changed) | "Reconnect" button, which starts the connection flow again |
+
+`connection.connectedAt` is the date of the latest consent: reconnecting (after `needs_reauth`, or to change account) sets it again.
 
 When the user disconnects, the connection is deleted, so `connection` is `null`; there is no `revoked` value in the API.
 
@@ -589,9 +602,9 @@ Removes the subscription and, for an `oauth2` service, the connection (revoked a
 
 ### `GET /services/{serviceId}/connection/callback` — Public, called by the provider
 
-There is no Bearer token on this request: the user is the one stored in the `oauth_flows` row found by `state`.
+There is no Bearer token on this request: the user is the one stored in the `oauth_flows` row found by `state`. The query is never refused: a `code`, `state` or `error` that isn't one string (a repeated parameter) counts as absent, and other parameters the provider adds (`scope`, `authuser`…) are ignored.
 
-1. Find and delete the flow by the hash of `state`; check `purpose='connect'` and the service.
+1. Find and delete the flow by the hash of `state`; check `purpose='connect'`, and that `oauth_flows.service_id` is `{serviceId}`.
 2. Exchange `code` and `code_verifier` for tokens, server to server.
 3. Check that the granted scopes cover the required ones (the user may untick some at the provider).
 4. Fetch an account label (for Google, the account's email).
@@ -603,19 +616,19 @@ There is no Bearer token on this request: the user is the one stored in the `oau
 | Connected | `<web>/services?service=gmail&status=connected` | `area://services?service=gmail&status=connected` |
 | Failed | `<web>/services?service=gmail&error=<code>` | `area://services?service=gmail&error=<code>` |
 
-Error codes in the redirect: `access_denied`, `flow_expired`, `missing_scopes`, `provider_error`.
+Error codes in the redirect: `access_denied`, `flow_expired`, `missing_scopes`, `provider_error` (the provider refused, failed, or didn't answer within 10 seconds), `internal_error` (a bug on the server, logged). This route always redirects: it never answers with an error body, since the user is in a browser tab, not in a client.
 
 ### `DELETE /services/{serviceId}/connection`
 
-Revokes the token at the provider when it offers a revocation endpoint, then deletes the connection. The subscription stays, with no connection.
+Deletes the connection, then revokes the token at the provider when it offers a revocation endpoint. Revoking is best effort: when the provider fails, the user is still disconnected (AREA no longer has the tokens). The subscription stays, with no connection.
 
 Always allowed, even if workflows use the service: a user who wants to cut AREA's access must be able to. Those workflows stay enabled but are **blocked** (see `blockedBy`, [section 8](#8-workflows)) until the service is connected again.
 
-`204`, or `404` if there was no connection.
+`204`, or `404` if there was no connection, or the service is unknown or needs none.
 
 ### `GET /services/{serviceId}/options/{optionsId}`
 
-Choices for a parameter that refers to something in the user's account, such as a Discord channel or a Drive folder. `optionsId` comes from `x-options` in the catalogue. `?q=` filters by name.
+Choices for a parameter that refers to something in the user's account, such as a Discord channel or a Drive folder. `optionsId` comes from `x-options` in the catalogue. `?q=` filters by label, case ignored. The params named by `x-options-params` go in the query too (`?guildId=…`). The choices are read from the service with the user's connection (the connector's `options`, see [connectors.md](connectors.md#contract)).
 
 ```json
 [ { "value": "1180…", "label": "#general" }, { "value": "1181…", "label": "#alerts" } ]
@@ -624,9 +637,13 @@ Choices for a parameter that refers to something in the user's account, such as 
 | Status | `code` | When |
 |---|---|---|
 | 200 | | Choices |
+| 403 | `forbidden` | The user lacks a permission at the service (Manage Server for a Discord server's channels) |
 | 404 | `not_found` | Unknown service or options id |
 | 409 | `connection_required` | The service is not connected, or `needs_reauth` |
+| 422 | `validation_failed` | A param of `x-options-params` is missing or malformed |
 | 502 | `provider_error` | The provider failed or refused |
+
+Discord offers `guilds` (servers the user manages and the bot is in), `channels` and `voice_channels` (`?guildId=` required).
 
 ## 8. Workflows
 
@@ -666,7 +683,7 @@ A workflow is a graph: a list of nodes and a list of edges. It is stored as is i
       "type": "reaction",
       "service": "discord",
       "reaction": "send_message",
-      "params": { "channel": "1181…", "content": "Urgent mail saved: {{ node_1.fileUrl }}" }
+      "params": { "guildId": "1180…", "channelId": "1181…", "content": "Urgent mail saved: {{ node_1.fileUrl }}" }
     },
     {
       "id": "node_3",
@@ -722,7 +739,13 @@ Decisions taken here:
 - **A template passes any `format`.** Its value is only known at run time, so `"to": "{{ trigger.from }}"` is valid where `params` expects an email. Its type and its reference are still checked: a template only fits where the schema expects a string.
 - **At run time, a template becomes text** (`@app/templating`, in `server/libs/templating/`). The engine replaces each `{{ node.key.path }}` in the node's `params` with the value found in the run: the trigger's payload under `trigger`, each earlier node's outputs under its id. The path goes into objects and arrays (`{{ trigger.attachments.0.name }}`). Strings stay as they are, numbers and booleans become their text (`42`, `true`), objects and arrays become JSON. Types are never kept, even when the template is the whole string. Keys and values without a template are kept as they are.
 - **A missing value fails the node.** A value is missing when its node has no outputs in the run, a key on the path is absent, or the value is `null`. An empty string `""` is a value. Rendering then fails, the node is `failed` and the run stops, as when a REAction fails. The error lists every missing value of the node, in the order they appear in `params`, with where each one is: `Missing values for {{ trigger.subject }} in name, {{ trigger.cc }} in embeds.0.title`. It never shows a value. Only a value's own keys are followed, so `{{ trigger.constructor }}` is missing, not code.
-- **Condition operands are not covered yet.** `is_empty` on `{{ trigger.subject }}` exists to test a missing value, so the operands of a `condition` node will not fail the same way. The rule is decided with the condition evaluator; `resolveReference` already returns the value with its type, or nothing, without failing.
+- **A condition operand keeps its type when it is one template.** `"{{ trigger.count }}"` is the number `42`; any other string (`"n={{ trigger.count }}"`) is rendered as text, as params are; numbers and booleans written in the definition stay as they are. Then:
+  - `equals` and `not_equals` compare strictly: `42` is not `"42"`. Objects and arrays are compared by value: the keys of an object in any order, the items of an array in the same order.
+  - `contains`, `not_contains` and `starts_with` compare text, case included; a number becomes its text.
+  - `greater_than` and `less_than` need two finite numbers (a numeric string such as `"7.5"` counts). Anything else fails the node: `"abc" is not a number`.
+  - `is_empty` is true for a missing value, `""`, `[]` and `{}`; `is_not_empty` is its opposite. This is the way to test a missing value.
+- **A missing operand fails the condition**, for every operator but `is_empty` and `is_not_empty`, as a missing value fails a REAction: `Missing value for {{ trigger.subject }}`. A missing value is never silently false.
+- **A run follows the condition's branch.** The nodes of the other branch are `skipped`; an empty branch ends the run, which `succeeded`. The condition's `input` in the run is its resolved operands, its `output` is `{ result }`.
 - **The shape comes first.** A definition that doesn't have the format above (a missing field, a wrong type, an unknown field outside `ui`, an unknown node `type`) also gives `workflow_invalid`, with the codes of `validation_failed` (`required`, `invalid_type`, `unknown_field`, `invalid_value`). The rules only run once the shape is right.
 - **A rule that depends on a broken one is skipped.** References (rule 13) are only followed through a valid graph (rules 1 to 9), and reachability (rule 9) needs exactly one trigger and unique ids. A trigger whose id isn't `trigger` gives `invalid_node_id` with `params.expected`.
 
@@ -886,9 +909,14 @@ Paginated, newest first. Query parameters: `workflowId` (one workflow, or all wh
 
 `status` is `pending`, `running`, `succeeded` or `failed`. `error` is `null` unless the run failed.
 
+- Only the runs of the caller's workflows are listed: a run is matched to its owner through its workflow.
+- `limit` is 1 to 100 (default 20). Pages are ordered by `queuedAt`, then `id`, so a run queued while the user scrolls never shows twice. `nextCursor` is `null` on the last page.
+- A `cursor` that wasn't returned by this route answers `422 validation_failed`, like any invalid parameter.
+- `test` is always `false` until `POST /workflows/{id}/test` exists.
+
 ### `GET /runs/{runId}`
 
-The run, with the trigger payload and the result of each node in execution order:
+The run, with the same fields as in the list, the trigger payload and the result of each node in execution order. A run that doesn't exist, or that belongs to another user, answers `404 not_found`:
 
 ```json
 {
@@ -921,7 +949,7 @@ For services that push events instead of being polled (for example GitHub). The 
 
 `401` if the signature is missing or wrong, `404` if the service does not use webhooks.
 
-Not needed for the MVP if every Action polls.
+Not built: no Action needs it yet. Discord pushes its events over its Gateway, a websocket the worker opens, not to this route ([worker.md](worker.md#pushed-actions-discord)).
 
 ### `GET /api/health/live` and `GET /api/health/ready` (SYS-HEALTH)
 
@@ -930,7 +958,7 @@ Not needed for the MVP if every Action polls.
 | `/api/health/live` | The process answers | Docker Compose `healthcheck`, restarts |
 | `/api/health/ready` | Database reachable, migrations applied, worker heartbeat recent | Load balancer, the mobile app's "check server address" button |
 
-`200 { "status": "ok", "checks": { … } }` or `503` with the failing check.
+`/api/health/live` answers `200 { "status": "ok" }`; the Dockerfile's `HEALTHCHECK` calls it. `/api/health/ready` will answer `200 { "status": "ok", "checks": { … } }` or `503` with the failing check. It isn't built yet: the worker has no heartbeat to check.
 
 ## 11. Schema changes this API needs
 

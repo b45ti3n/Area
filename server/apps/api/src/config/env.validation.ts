@@ -1,3 +1,4 @@
+import { oauthEnvShape } from '@app/oauth';
 import { createEnvValidator, nodeEnvSchema, portSchema } from '@app/shared';
 import { z } from 'zod';
 
@@ -9,17 +10,8 @@ const envSchema = z
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     /** Signs the access tokens (HS256). */
     JWT_SECRET: z.string().min(32),
-    /** Encrypts the third-party OAuth tokens at rest (AES-256-GCM): 32 bytes, written in base64. */
-    TOKEN_ENCRYPTION_KEY: z
-      .string()
-      .transform((value) => Buffer.from(value, 'base64'))
-      .refine((key) => key.length === 32, {
-        message: 'TOKEN_ENCRYPTION_KEY must be 32 bytes encoded in base64',
-      }),
-    /** OAuth client of the Google Cloud project, used to connect Gmail. */
-    GOOGLE_CLIENT_ID: z.string().min(1),
-    /** Secret of that OAuth client. */
-    GOOGLE_CLIENT_SECRET: z.string().min(1),
+    /** The OAuth key and clients, to connect services and act with their tokens. */
+    ...oauthEnvShape,
     /** Public origin of this API, used in the OAuth redirect URIs given to providers. */
     API_URL: z
       .url()
@@ -36,6 +28,13 @@ const envSchema = z
      * Unset: `required`, except `opportunistic` for localhost.
      */
     SMTP_STARTTLS: z.enum(['required', 'opportunistic', 'never']).optional(),
+    /**
+     * Set behind a reverse proxy (Caddy in production): the API then reads the client's IP
+     * from the `X-Forwarded-For` the proxy adds, so the per-IP rate limits count each
+     * client instead of the proxy. Never set it when clients reach the API directly: they
+     * could send any `X-Forwarded-For`.
+     */
+    TRUST_PROXY: z.stringbool().default(false),
   })
   .refine(
     (env) => env.NODE_ENV !== 'production' || env.SMTP_URL !== undefined,

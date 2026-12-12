@@ -27,7 +27,9 @@ export const hookEvents = pgTable(
       .notNull()
       .references(() => workflows.id, { onDelete: 'cascade' }),
     eventKey: text('event_key').notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (t) => [
     primaryKey({ columns: [t.workflowId, t.eventKey] }),
@@ -46,12 +48,17 @@ export const runs = pgTable(
     triggerPayload: jsonb('trigger_payload').notNull(),
     errorNodeId: text('error_node_id'),
     errorMessage: text('error_message'),
-    queuedAt: timestamp('queued_at', { withTimezone: true }).notNull().defaultNow(),
+    queuedAt: timestamp('queued_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
     startedAt: timestamp('started_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },
   (t) => [
-    check('runs_status_check', sql`${t.status} IN ('pending', 'running', 'succeeded', 'failed')`),
+    check(
+      'runs_status_check',
+      sql`${t.status} IN ('pending', 'running', 'succeeded', 'failed')`,
+    ),
     index('runs_history_idx').on(t.workflowId, t.queuedAt.desc()),
   ],
 );
@@ -69,11 +76,15 @@ export const nodeRuns = pgTable(
     input: jsonb('input'),
     output: jsonb('output'),
     error: text('error'),
-    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    /** Null for a skipped node, which never started. */
+    startedAt: timestamp('started_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.runId, t.nodeId] }),
-    check('node_runs_status_check', sql`${t.status} IN ('succeeded', 'failed', 'skipped')`),
+    check(
+      'node_runs_status_check',
+      sql`${t.status} IN ('succeeded', 'failed', 'skipped')`,
+    ),
   ],
 );

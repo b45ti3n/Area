@@ -7,6 +7,7 @@ import type {
 } from '../../../users/users.repository.js';
 import type { EmailVerificationTokensRepository } from '../email-verification-tokens.repository.js';
 import type {
+  Client,
   NewRefreshToken,
   RefreshTokensRepository,
 } from '../refresh-tokens.repository.js';
@@ -15,6 +16,12 @@ type PublicOf<T> = { [K in keyof T]: T[K] };
 
 interface StoredUser extends UserAccount {
   createdAt: Date;
+}
+
+interface StoredRefreshToken extends NewRefreshToken {
+  id: string;
+  revokedAt: Date | null;
+  replacedBy: string | null;
 }
 
 interface StoredVerificationToken {
@@ -28,7 +35,7 @@ interface StoredVerificationToken {
 export class FakeAuthStore {
   readonly users: StoredUser[] = [];
   verificationTokens: StoredVerificationToken[] = [];
-  readonly refreshTokens: NewRefreshToken[] = [];
+  readonly refreshTokens: StoredRefreshToken[] = [];
 
   addUser(user: Partial<StoredUser> & Pick<StoredUser, 'email'>): StoredUser {
     const stored: StoredUser = {
@@ -112,7 +119,48 @@ export class FakeAuthStore {
 
   readonly refreshTokensRepository: PublicOf<RefreshTokensRepository> = {
     create: async (token) => {
-      this.refreshTokens.push(token);
+      this.addRefreshToken(token);
+    },
+    rotate: async (tokenHash, next) => {
+      const current = this.refreshTokens.find((t) => t.tokenHash === tokenHash);
+      if (!current) return { status: 'invalid' };
+      if (current.replacedBy !== null) {
+        for (const token of this.refreshTokens) {
+          if (token.familyId === current.familyId)
+            token.revokedAt ??= new Date();
+        }
+        return { status: 'reused', userId: current.userId };
+      }
+      if (current.revokedAt !== null || current.expiresAt <= new Date()) {
+        return { status: 'invalid' };
+      }
+      const created = this.addRefreshToken({ ...current, ...next });
+      current.revokedAt = new Date();
+      current.replacedBy = created.id;
+      return {
+        status: 'rotated',
+        userId: current.userId,
+        client: current.client,
+      };
+    },
+    revoke: async (tokenHash) => {
+      const token = this.refreshTokens.find((t) => t.tokenHash === tokenHash);
+      if (token) token.revokedAt ??= new Date();
     },
   };
+
+  private addRefreshToken(token: NewRefreshToken): StoredRefreshToken {
+    const stored: StoredRefreshToken = {
+      userId: token.userId,
+      familyId: token.familyId,
+      tokenHash: token.tokenHash,
+      client: token.client as Client,
+      expiresAt: token.expiresAt,
+      id: randomUUID(),
+      revokedAt: null,
+      replacedBy: null,
+    };
+    this.refreshTokens.push(stored);
+    return stored;
+  }
 }

@@ -289,6 +289,9 @@ describe('AuthService', () => {
           tokenHash: hashToken(signedIn.refreshToken),
           client: 'mobile',
           expiresAt: signedIn.refreshTokenExpiresAt,
+          id: expect.any(String),
+          revokedAt: null,
+          replacedBy: null,
         },
       ]);
       const daysValid =
@@ -387,6 +390,122 @@ describe('AuthService', () => {
           client: 'web',
         }),
       ).rejects.toMatchObject({ code: 'invalid_credentials' });
+    });
+  });
+
+  describe('refresh', () => {
+    let warned: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      warned = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      warned.mockRestore();
+    });
+
+    async function signIn(client: 'web' | 'mobile' = 'mobile') {
+      store.addUser({
+        email: 'ada@example.com',
+        passwordHash: `hashed:${PASSWORD}`,
+        emailVerifiedAt: new Date(),
+      });
+      return auth.login({
+        email: 'ada@example.com',
+        password: PASSWORD,
+        client,
+      });
+    }
+
+    const invalid = { status: 401, code: 'invalid_refresh_token' };
+
+    it('gives a new access token and a new refresh token of the same family', async () => {
+      const first = await signIn('web');
+
+      const next = await auth.refresh(first.refreshToken);
+
+      const claims = await jwt.verifyAsync<{ sub: string }>(next.accessToken);
+      expect(claims.sub).toBe(store.users[0].id);
+      expect(next.refreshToken).not.toBe(first.refreshToken);
+      expect(next.client).toBe('web');
+      const [old, created] = store.refreshTokens;
+      expect(created.familyId).toBe(old.familyId);
+      expect(created.tokenHash).toBe(hashToken(next.refreshToken));
+      expect(old.revokedAt).not.toBeNull();
+      expect(old.replacedBy).toBe(created.id);
+    });
+
+    it('keeps rotating: each new token works once', async () => {
+      const first = await signIn();
+      const second = await auth.refresh(first.refreshToken);
+      const third = await auth.refresh(second.refreshToken);
+
+      expect(third.refreshToken).not.toBe(second.refreshToken);
+      expect(
+        store.refreshTokens.filter((t) => t.revokedAt === null),
+      ).toHaveLength(1);
+    });
+
+    it('revokes the whole family when a replaced token comes back, and logs it', async () => {
+      const first = await signIn();
+      const second = await auth.refresh(first.refreshToken);
+
+      await expect(auth.refresh(first.refreshToken)).rejects.toMatchObject(
+        invalid,
+      );
+      // The holder of the newest token is signed out too: who is the thief is unknown.
+      await expect(auth.refresh(second.refreshToken)).rejects.toMatchObject(
+        invalid,
+      );
+      expect(store.refreshTokens.every((t) => t.revokedAt !== null)).toBe(true);
+      expect(warned).toHaveBeenCalledWith(
+        expect.stringContaining('family is revoked'),
+      );
+    });
+
+    it('leaves the other families alone when one is revoked', async () => {
+      const phone = await signIn();
+      const laptop = await auth.login({
+        email: 'ada@example.com',
+        password: PASSWORD,
+        client: 'web',
+      });
+      await auth.refresh(phone.refreshToken);
+      await auth.refresh(phone.refreshToken).catch(() => undefined);
+
+      await expect(auth.refresh(laptop.refreshToken)).resolves.toMatchObject({
+        client: 'web',
+      });
+    });
+
+    it('refuses an unknown, a missing, an expired or a signed-out token', async () => {
+      await expect(auth.refresh('unknown')).rejects.toMatchObject(invalid);
+      await expect(auth.refresh(undefined)).rejects.toMatchObject(invalid);
+
+      const expired = await signIn();
+      store.refreshTokens[0].expiresAt = new Date(Date.now() - 1000);
+      await expect(auth.refresh(expired.refreshToken)).rejects.toMatchObject(
+        invalid,
+      );
+
+      const signedOut = await auth.login({
+        email: 'ada@example.com',
+        password: PASSWORD,
+        client: 'mobile',
+      });
+      await auth.logout(signedOut.refreshToken);
+      await expect(auth.refresh(signedOut.refreshToken)).rejects.toMatchObject(
+        invalid,
+      );
+    });
+  });
+
+  describe('logout', () => {
+    it('does nothing for an unknown token, or no token', async () => {
+      await expect(auth.logout('unknown')).resolves.toBeUndefined();
+      await expect(auth.logout(undefined)).resolves.toBeUndefined();
     });
   });
 });

@@ -28,6 +28,7 @@ api.use(
       void router.navigate({ to: '/login', search: { redirect: href } });
     },
     onError(response) {
+      if (response && response.status < 500) return;
       const title = response
         ? i18n.t('errors.generic')
         : i18n.t('errors.network');
