@@ -28,6 +28,13 @@ const envSchema = z
      * Unset: `required`, except `opportunistic` for localhost.
      */
     SMTP_STARTTLS: z.enum(['required', 'opportunistic', 'never']).optional(),
+    /**
+     * Set behind a reverse proxy (Caddy in production): the API then reads the client's IP
+     * from the `X-Forwarded-For` the proxy adds, so the per-IP rate limits count each
+     * client instead of the proxy. Never set it when clients reach the API directly: they
+     * could send any `X-Forwarded-For`.
+     */
+    TRUST_PROXY: z.stringbool().default(false),
   })
   .refine(
     (env) => env.NODE_ENV !== 'production' || env.SMTP_URL !== undefined,
