@@ -27,7 +27,7 @@ env:
 jobs:
   build:
     name: Build ${{ matrix.image }}
-    if: github.repository == 'b45ti3n/Area' &&
+    if: github.repository == 'b45ti3n/Hooked' &&
       ((github.event_name == 'workflow_run' &&
         github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.event == 'push') ||
