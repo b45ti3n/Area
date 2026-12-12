@@ -7,6 +7,7 @@ import {
 import {
   Background,
   BackgroundVariant,
+  ConnectionLineType,
   Controls,
   Panel,
   ReactFlow,
@@ -20,12 +21,18 @@ import {
   type NodeChange,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Button as AriaButton,
   Input,
   Label,
-  Switch,
   TextField as AriaTextField,
   FieldError,
 } from 'react-aria-components';
@@ -68,13 +75,31 @@ import {
 } from '../../workflows/useWorkflowMessages';
 import { FormAlert } from '../FormAlert';
 import { Button } from '../ui/Button';
-import { DialogTrigger, Modal } from '../ui/Modal';
+import { ArrowLeftIcon, PlusIcon } from '../ui/icons';
+import { ConfirmBody, DialogTrigger, Modal } from '../ui/Modal';
+import { Switch } from '../ui/Switch';
 import { toastQueue } from '../ui/toastQueue';
 import { EditorContext, type EditorContextValue } from './editorContext';
 import { nodeTypes } from './nodeTypes';
 import { NodeInspector } from './NodeInspector';
 
 const MAX_NAME = 100;
+
+/** Every edge is drawn the same way: right-angled, with rounded corners. */
+const defaultEdgeOptions = {
+  type: 'smoothstep',
+  pathOptions: { borderRadius: 10 },
+} as const;
+
+/** A button of the canvas toolbar, styled for the dark canvas. */
+function ToolbarButton(props: ComponentProps<typeof AriaButton>) {
+  return (
+    <AriaButton
+      {...props}
+      className="inline-flex min-h-9 cursor-default items-center gap-2 rounded-md border border-flow-border bg-flow-node px-3 py-1.5 text-sm font-medium text-flow-text shadow-lg shadow-scrim/50 transition-colors outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[focus-visible]:outline-2 data-[focus-visible]:outline-offset-2 data-[focus-visible]:outline-focus data-[hovered]:border-flow-muted/60 data-[hovered]:bg-flow-node-hover"
+    />
+  );
+}
 
 export interface WorkflowEditorProps {
   catalog: Catalog;
@@ -178,6 +203,10 @@ function Editor({ catalog, api, workflow }: WorkflowEditorProps) {
     }
     return counts;
   }, [issues, showIssues]);
+  const readyIds = useMemo(() => {
+    const incomplete = new Set(issues.map((i) => i.nodeId));
+    return new Set(nodes.map((n) => n.id).filter((id) => !incomplete.has(id)));
+  }, [issues, nodes]);
   const selected = nodes.find((n) => n.selected);
   const hasCondition = nodes.some((n) => n.type === 'condition');
 
@@ -337,8 +366,8 @@ function Editor({ catalog, api, workflow }: WorkflowEditorProps) {
   };
 
   const context = useMemo<EditorContextValue>(
-    () => ({ catalog, issueCounts, canAppend, append }),
-    [catalog, issueCounts, canAppend, append],
+    () => ({ catalog, issueCounts, readyIds, canAppend, append }),
+    [catalog, issueCounts, readyIds, canAppend, append],
   );
 
   // ---- Saving --------------------------------------------------------------
@@ -437,12 +466,13 @@ function Editor({ catalog, api, workflow }: WorkflowEditorProps) {
 
   return (
     <EditorContext.Provider value={context}>
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-on-canvas/20 px-4 py-3 md:px-6">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-3 md:px-6">
         <Link
           to="/workflows"
-          className="rounded-md text-sm text-on-canvas-muted outline-none hover:text-on-canvas focus-visible:outline-2 focus-visible:outline-focus"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-md pr-2 text-sm font-medium text-on-canvas-muted outline-none hover:text-on-canvas focus-visible:outline-2 focus-visible:outline-focus"
         >
-          ← {t('workflows.editor.back')}
+          <ArrowLeftIcon />
+          {t('workflows.editor.back')}
         </Link>
         <AriaTextField
           value={name}
@@ -458,9 +488,9 @@ function Editor({ catalog, api, workflow }: WorkflowEditorProps) {
           <Input
             placeholder={t('workflows.editor.namePlaceholder')}
             maxLength={MAX_NAME + 20}
-            className="w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-xl font-semibold text-on-canvas outline-none placeholder:text-on-canvas-muted hover:border-on-canvas/30 data-[focused]:border-on-canvas data-[invalid]:border-danger"
+            className="w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-xl font-semibold text-on-canvas outline-none placeholder:text-on-canvas-muted hover:border-border/60 data-[focused]:border-accent data-[invalid]:border-danger"
           />
-          <FieldError className="px-2 text-sm text-on-canvas">
+          <FieldError className="px-2 text-sm text-danger">
             {nameIssue}
           </FieldError>
         </AriaTextField>
@@ -475,42 +505,38 @@ function Editor({ catalog, api, workflow }: WorkflowEditorProps) {
             <Switch
               isSelected={enabled}
               onChange={(next) => void toggleEnabled(next)}
-              className="group flex items-center gap-2 text-sm text-on-canvas outline-none"
+              className="text-on-canvas"
             >
-              <span className="flex h-6 w-11 items-center rounded-full border border-on-canvas-muted bg-on-canvas/10 p-0.5 transition-colors group-data-[focus-visible]:outline-2 group-data-[focus-visible]:outline-offset-2 group-data-[focus-visible]:outline-focus group-data-[selected]:border-success group-data-[selected]:bg-success">
-                <span className="size-4.5 rounded-full bg-on-canvas shadow transition-transform group-data-[selected]:translate-x-5" />
-              </span>
               {t('workflows.enabled')}
             </Switch>
           )}
           {workflow && (
             <DialogTrigger>
-              <Button variant="secondary">
-                {t('workflows.editor.delete')}
-              </Button>
+              <Button variant="ghost">{t('workflows.editor.delete')}</Button>
               <Modal
                 title={t('workflows.editor.deleteTitle', { name: displayName })}
               >
                 {({ close }) => (
-                  <>
-                    <p className="mb-6 text-sm">
-                      {t('workflows.editor.deleteBody')}
-                    </p>
-                    <div className="flex justify-end gap-2">
-                      <Button variant="secondary" onPress={close}>
-                        {t('workflows.editor.cancel')}
-                      </Button>
-                      <Button
-                        variant="danger"
-                        onPress={() => {
-                          close();
-                          void remove();
-                        }}
-                      >
-                        {t('workflows.editor.confirmDelete')}
-                      </Button>
-                    </div>
-                  </>
+                  <ConfirmBody
+                    actions={
+                      <>
+                        <Button variant="secondary" onPress={close}>
+                          {t('workflows.editor.cancel')}
+                        </Button>
+                        <Button
+                          variant="danger"
+                          onPress={() => {
+                            close();
+                            void remove();
+                          }}
+                        >
+                          {t('workflows.editor.confirmDelete')}
+                        </Button>
+                      </>
+                    }
+                  >
+                    {t('workflows.editor.deleteBody')}
+                  </ConfirmBody>
                 )}
               </Modal>
             </DialogTrigger>
@@ -522,7 +548,7 @@ function Editor({ catalog, api, workflow }: WorkflowEditorProps) {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="relative h-[60vh] min-w-0 flex-1 lg:h-auto">
+        <div className="workflow-canvas relative h-[60vh] min-w-0 flex-1 bg-flow lg:h-auto">
           <ReactFlow<FlowNode, FlowEdge>
             aria-label={t('workflows.editor.canvas')}
             nodes={nodes}
@@ -533,6 +559,8 @@ function Editor({ catalog, api, workflow }: WorkflowEditorProps) {
             onConnect={onConnect}
             onDelete={onDelete}
             isValidConnection={isValidConnection}
+            defaultEdgeOptions={defaultEdgeOptions}
+            connectionLineType={ConnectionLineType.SmoothStep}
             deleteKeyCode={['Backspace', 'Delete']}
             fitView
             fitViewOptions={{ padding: 0.3, maxZoom: 1 }}
@@ -541,29 +569,29 @@ function Editor({ catalog, api, workflow }: WorkflowEditorProps) {
             snapToGrid
             snapGrid={[20, 20]}
           >
-            <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
+            <Background variant={BackgroundVariant.Dots} gap={20} size={1.4} />
             <Controls showInteractive={false} />
             <Panel position="top-left" className="flex gap-2">
-              <Button
-                variant="secondary"
+              <ToolbarButton
                 aria-label={t('workflows.editor.addReactionLabel')}
                 isDisabled={nodes.length >= MAX_NODES}
                 onPress={() => addFromToolbar('reaction')}
               >
-                + {t('workflows.editor.addReaction')}
-              </Button>
-              <Button
-                variant="secondary"
+                <PlusIcon className="size-4 text-flow-edge" />
+                {t('workflows.editor.addReaction')}
+              </ToolbarButton>
+              <ToolbarButton
                 aria-label={t('workflows.editor.addConditionLabel')}
                 isDisabled={hasCondition || nodes.length >= MAX_NODES}
                 onPress={() => addFromToolbar('condition')}
               >
-                + {t('workflows.editor.addCondition')}
-              </Button>
+                <PlusIcon className="size-4 text-flow-edge" />
+                {t('workflows.editor.addCondition')}
+              </ToolbarButton>
             </Panel>
             <Panel
               position="bottom-center"
-              className="hidden max-w-md rounded-md bg-canvas/80 px-3 py-1.5 text-center text-xs text-on-canvas-muted md:block"
+              className="hidden max-w-md rounded-md bg-flow/85 px-3 py-1.5 text-center text-xs text-flow-muted md:block"
             >
               {hasCondition
                 ? `${t('workflows.editor.hint')} ${t('workflows.editor.conditionLimit')}`
@@ -574,15 +602,15 @@ function Editor({ catalog, api, workflow }: WorkflowEditorProps) {
 
         <aside
           aria-label={t('workflows.inspector.label')}
-          className="w-full shrink-0 overflow-y-auto border-t border-border/40 bg-surface p-5 text-text lg:w-96 lg:border-t-0 lg:border-l"
+          className="flex w-full shrink-0 flex-col gap-4 overflow-y-auto border-t border-line bg-surface p-5 text-text lg:w-96 lg:border-t-0 lg:border-l"
         >
           {alert && (
             <FormAlert>
-              {alert.message}
+              <p>{alert.message}</p>
               {alert.conflict && (
                 <Button
-                  variant="ghost"
-                  className="mt-2 -ml-3 underline"
+                  variant="secondary"
+                  className="mt-2"
                   onPress={() => void reload()}
                 >
                   {t('workflows.editor.reload')}

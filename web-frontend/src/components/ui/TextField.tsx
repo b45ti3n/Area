@@ -33,7 +33,7 @@ export function TextField({
   return (
     <AriaTextField
       {...props}
-      className={`flex flex-col gap-1 ${className ?? ''}`}
+      className={`flex flex-col gap-1.5 ${className ?? ''}`}
     >
       <Label className={labelClass}>{label}</Label>
       <Input placeholder={placeholder} className={controlClass} />

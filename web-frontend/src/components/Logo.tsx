@@ -1,17 +1,25 @@
+import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
-/** The Hooked hook. Drawn in the current text color, with a turquoise line. */
-export function HookIcon({ className }: { className?: string }) {
+/** The Hooked hook. Drawn in the current text colour, hanging from a blue line (`--hook-line`). */
+export function HookIcon({
+  className,
+  style,
+}: {
+  className?: string;
+  style?: CSSProperties;
+}) {
   return (
     <svg
       viewBox="0 0 40 64"
       fill="none"
       aria-hidden="true"
       className={className}
+      style={style}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <g stroke="var(--turquoise)" strokeWidth="2.5">
+      <g stroke="var(--hook-line)" strokeWidth="2.5">
         <rect x="14" y="2" width="12" height="4" rx="2" />
         <rect x="14" y="6.5" width="12" height="4" rx="2" />
         <rect x="14" y="11" width="12" height="4" rx="2" />

@@ -6,6 +6,8 @@ export interface EditorContextValue {
   catalog: Catalog;
   /** Number of problems per node id; empty until the user tries to save. */
   issueCounts: Map<string, number>;
+  /** Nodes with nothing left to fill in, checked live as the user edits. */
+  readyIds: Set<string>;
   /** Whether a new node can hang from `nodeId` (on `branch`, for a condition). */
   canAppend: (nodeId: string, branch?: Branch) => boolean;
   /** Adds a reaction after `nodeId` and selects it. */
